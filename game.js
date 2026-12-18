@@ -36,7 +36,6 @@
       hintStart: "👇 아래 네모에 다리를 쓱 그려보세요! · Vẽ chân ở ô bên dưới!",
       hintLow: "💡 낮아요! 작게 그려봐! · Thấp quá! Vẽ nhỏ lại!",
       hintStairs: "🪝 계단! 갈고리처럼 그려봐! · Cầu thang! Vẽ móc nhé!",
-      padTitle: "✏️ 여기에 다리 그리기! (달리는 중 언제든 변신!)",
       padTitle: "✏️ 다리를 여러 번 그린 뒤 [출발!] 누르세요!",
       padLockedTitle: "🔒 달리는 중! 새 다리는 [처음부터]로!",
       padWater: "여러 선 그리기 가능!",
@@ -741,7 +740,18 @@
   const finishOverlay = document.getElementById("finish-overlay");
   const progressFill = document.getElementById("progress-fill");
   const minimapPlayer = document.getElementById("minimap-player");
-  const minimapRival = document.getElementById("minimap-rival");
+  const minimapRivals = [
+    document.getElementById("minimap-rival-0"),
+    document.getElementById("minimap-rival-1"),
+    document.getElementById("minimap-rival-2"),
+  ];
+  const standingSlots = [
+    document.getElementById("standing-slot-0"),
+    document.getElementById("standing-slot-1"),
+    document.getElementById("standing-slot-2"),
+    document.getElementById("standing-slot-3"),
+  ];
+  const finishStandingsEl = document.getElementById("finish-standings");
   const timerVal = document.getElementById("timer-val");
   const starsVal = document.getElementById("stars-val");
   const bestVal = document.getElementById("best-val");
@@ -832,7 +842,11 @@
 
   let courseItems = { stars: [], trampolines: [], boosters: [], ceilings: [], zones: [] };
   let particles = [];
-  let rivalState = { x: 110, y: 270, angle: 0, mode: "wheel" };
+  let rivals = [];          // All 3 other Dragon Brothers (each with a STRICTLY DISTINCT leg mode!)
+  let rivalState = { x: 110, y: 270, angle: 0, mode: "wheel" }; // Alias to leading rival
+  let playerRank = 1;       // Live 1..4 Grand Prix standing!
+  let prevPlayerRank = 1;
+  let playerFinishTime = null;
   let camX = 0;
   let camY = 0;
   let shakeTime = 0;
@@ -872,6 +886,97 @@
     return others[courseIdx % others.length];
   }
 
+  function shuffleArray(arr) {
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  function buildThreeRivals(pId) {
+    const others = CHAR_IDS.filter((c) => c !== pId);
+    // Guarantee ALL 3 rivals get 3 STRICTLY DISTINCT leg shapes (0 duplicates!)
+    const distinctModes = shuffleArray(RIVAL_CONFIG.modes).slice(0, others.length);
+    const chaosVariants = [
+      // Triangle △
+      [{ x: 0, y: -36 }, { x: -34, y: 28 }, { x: 34, y: 28 }, { x: 0, y: -36 }],
+      // Square □
+      [{ x: -30, y: -30 }, { x: 30, y: -30 }, { x: 30, y: 30 }, { x: -30, y: 30 }, { x: -30, y: -30 }],
+      // 5-Point Star ☆
+      Array.from({ length: 11 }, (_, k) => {
+        const rad = k % 2 === 0 ? 38 : 17;
+        const a = -Math.PI / 2 + (k * Math.PI) / 5;
+        return { x: Math.cos(a) * rad, y: Math.sin(a) * rad };
+      }),
+    ];
+    return others.map((charId, idx) => ({
+      id: charId,
+      x: 110 - idx * 4,
+      y: 270,
+      yLaneOffset: -6 - idx * 7,
+      alpha: 0.88 - idx * 0.06,
+      angle: 0,
+      mode: distinctModes[idx],
+      chaosPts: chaosVariants[idx % chaosVariants.length],
+      paceBias: 0.94 + Math.random() * 0.12,
+      phase: idx * 0.9,
+      swapCount: 0,
+      finishTime: null,
+    }));
+  }
+
+  function getStandings() {
+    const px = chassis ? chassis.position.x : 110;
+    const list = [
+      {
+        id: playerCharId,
+        isMe: true,
+        x: px,
+        mode: raceStarted ? currentMode : null,
+        finishTime: playerFinishTime,
+      },
+      ...rivals.map((r) => ({
+        id: r.id,
+        isMe: false,
+        x: r.x,
+        mode: r.mode,
+        finishTime: r.finishTime,
+      })),
+    ];
+    list.sort((a, b) => {
+      if (a.finishTime !== null && b.finishTime !== null) return a.finishTime - b.finishTime;
+      if (a.finishTime !== null) return -1;
+      if (b.finishTime !== null) return 1;
+      return b.x - a.x;
+    });
+    return list.map((item, idx) => ({
+      ...item,
+      rank: idx + 1,
+      name: lang === "vi" ? CHARS[item.id].vi : CHARS[item.id].ko,
+      src: CHARS[item.id].src,
+      modeIcon: item.mode ? (MODE_CONFIG[item.mode] || MODE_CONFIG.chaos).icon : "✏️",
+    }));
+  }
+
+  function updateStandingsBar() {
+    const standings = getStandings();
+    const medals = ["🥇", "🥈", "🥉", "4"];
+    standings.forEach((entry, idx) => {
+      if (entry.isMe) playerRank = entry.rank;
+      const slot = standingSlots[idx];
+      if (!slot) return;
+      slot.classList.toggle("is-me", entry.isMe);
+      slot.classList.toggle("is-first", idx === 0);
+      const label = entry.isMe ? (lang === "vi" ? `${entry.name}★` : `나(${entry.name})`) : entry.name;
+      slot.innerHTML = `<span class="st-medal">${medals[idx]}</span><img class="st-ava" src="${entry.src}" alt="" /><span class="st-name">${label}</span><span class="st-mode">${entry.modeIcon}</span>`;
+    });
+    return standings;
+  }
+
   function updateAllText() {
     document.documentElement.lang = lang === "vi" ? "vi" : "ko";
     document.getElementById("app-title").textContent = tr("title");
@@ -894,7 +999,7 @@
     document.getElementById("finish-leg-label").textContent = tr("legLbl");
     document.getElementById("fm-time-lbl").textContent = tr("fmTime");
     document.getElementById("fm-stars-lbl").textContent = tr("fmStars");
-    document.getElementById("fm-swaps-lbl").textContent = tr("fmSwaps");
+    document.getElementById("fm-swaps-lbl").textContent = lang === "vi" ? "Hạng" : lang === "ko" ? "순위" : "순위 · Hạng";
     document.getElementById("btn-next-course").textContent = tr("nextBtn");
     document.getElementById("btn-retry").textContent = tr("retryBtn");
     soundBtn.textContent = soundOn ? "🔊" : "🔇";
@@ -904,6 +1009,7 @@
     });
     const best = getBest(courseIdx);
     bestVal.textContent = best !== null ? `${best.toFixed(1)}s` : "--";
+    if (rivals.length) updateStandingsBar();
   }
 
   function updateTurboUI() {
@@ -1544,13 +1650,21 @@
   // ===== INIT / RESET COURSE =====
   function initCourse(idx = courseIdx) {
     courseIdx = ((idx % COURSES.length) + COURSES.length) % COURSES.length;
-    rivalCharId = pickRival(playerCharId);
+    rivals = buildThreeRivals(playerCharId);
+    rivalState = rivals[0];
+    rivalCharId = rivals[0].id;
 
     document.querySelectorAll(".course-tab").forEach((b) => {
       b.classList.toggle("is-active", Number(b.dataset.course) === courseIdx);
     });
     minimapPlayer.src = CHARS[playerCharId].src;
-    minimapRival.src = CHARS[rivalCharId].src;
+    rivals.forEach((r, i) => {
+      if (minimapRivals[i]) {
+        minimapRivals[i].src = CHARS[r.id].src;
+        minimapRivals[i].style.left = "3%";
+      }
+    });
+    minimapPlayer.style.left = "3%";
     document.getElementById("brand-avatar").src = CHARS[playerCharId].src;
 
     if (engine) World.clear(engine.world, false);
@@ -1631,19 +1745,12 @@
     lastCheerMs = 0;
     wasBehind = false;
     isBehind = false;
+    playerRank = 1;
+    prevPlayerRank = 1;
+    playerFinishTime = null;
     finalSpurtActive = false;
     heartbeatTimer = 0;
     speechBubble = { text: "", timer: 0 };
-    const startRivalMode = RIVAL_CONFIG.modes[Math.floor(Math.random() * RIVAL_CONFIG.modes.length)];
-    rivalState = {
-      x: 110,
-      y: 270,
-      angle: 0,
-      mode: startRivalMode,
-      swapTimer: RIVAL_CONFIG.swapMinSec + Math.random() * (RIVAL_CONFIG.swapMaxSec - RIVAL_CONFIG.swapMinSec),
-      phase: 0,
-      swapCount: 0,
-    };
     camX = 0;
     camY = 0;
     shakeTime = 0;
@@ -1718,8 +1825,9 @@
       return true;
     }
 
-    // Cheer tap charges turbo faster (BIG comeback bonus when trailing 2nd place!)
-    const gain = isBehind ? 20 : 12;
+    // Cheer tap charges turbo faster (BIG comeback bonus for 2nd/3rd/4th place!)
+    const gainTable = { 1: 12, 2: 18, 3: 22, 4: 26 };
+    const gain = gainTable[playerRank] || 18;
     turboCharge = Math.min(100, turboCharge + gain);
     sfxCheerTap(turboCharge);
     spawnParticles(chassis.position.x, chassis.position.y - 18, isBehind ? "#ef4444" : "#fde047", 6);
@@ -1771,7 +1879,8 @@
           });
         }
       } else if (raceStarted) {
-        const passiveRate = (isBehind ? 21 : 10) + (finalSpurtActive ? 6 : 0);
+        const rateTable = { 1: 10, 2: 18, 3: 24, 4: 30 };
+        const passiveRate = (rateTable[playerRank] || 18) + (finalSpurtActive ? 6 : 0);
         turboCharge = Math.min(100, turboCharge + passiveRate * effDt);
       }
 
@@ -2116,43 +2225,52 @@
     }
     if (speechBubble.timer > 0) speechBubble.timer -= dtSec;
 
-    // Update Rival AI Dragon: keeps its ONE randomly chosen starting mode for the ENTIRE race (fair 1v1, NO mid-race swaps!)
+    // Update ALL 3 Rival Dragon Brothers (each keeps its 1 distinct leg mode for the ENTIRE race!)
     if (raceStarted && !raceFinished) {
-      const modeMult = RIVAL_CONFIG.modeSpeedMult[rivalState.mode] || 1.0;
-      let obstacleMult = 1.0;
-      // Rival reacts authentically to obstacles based on its current random mode!
-      for (const st of courseItems.stickies) {
-        if (Math.abs(rivalState.x - st.x) < st.w * 0.5) {
-          obstacleMult *= rivalState.mode === "spring" ? 1.1 : 0.58;
+      let leadRival = rivals[0];
+      for (const r of rivals) {
+        const modeMult = RIVAL_CONFIG.modeSpeedMult[r.mode] || 1.0;
+        let obstacleMult = 1.0;
+        for (const st of courseItems.stickies) {
+          if (Math.abs(r.x - st.x) < st.w * 0.5) {
+            obstacleMult *= r.mode === "spring" ? 1.08 : 0.56;
+          }
         }
-      }
-      for (const wnd of courseItems.winds) {
-        if (Math.abs(rivalState.x - wnd.x) < wnd.w * 0.5) {
-          obstacleMult *= rivalState.mode === "legs" ? 0.92 : 0.72;
+        for (const wnd of courseItems.winds) {
+          if (Math.abs(r.x - wnd.x) < wnd.w * 0.5) {
+            obstacleMult *= r.mode === "legs" ? 0.94 : 0.72;
+          }
         }
-      }
-      for (const z of courseItems.zones) {
-        if (rivalState.x > z.x1 && rivalState.x < z.x2) {
-          if (z.type === "wall") obstacleMult *= rivalState.mode === "spring" ? 1.15 : 0.52;
-          else if (z.type === "stairs") obstacleMult *= rivalState.mode === "legs" ? 1.15 : 0.78;
+        for (const z of courseItems.zones) {
+          if (r.x > z.x1 && r.x < z.x2) {
+            if (z.type === "wall") obstacleMult *= r.mode === "spring" ? 1.15 : 0.52;
+            else if (z.type === "stairs") obstacleMult *= r.mode === "legs" ? 1.15 : 0.78;
+          }
         }
-      }
+        const rivalSpd = course.rivalSpeed * modeMult * obstacleMult * r.paceBias;
+        r.x = Math.min(course.finishX + 40, r.x + rivalSpd * effDt);
+        if (r.finishTime === null && r.x >= course.finishX) {
+          r.finishTime = elapsedSec;
+        }
+        r.phase += effDt;
+        r.angle += (r.mode === "wheel" ? 7.8 : r.mode === "chaos" ? 6.2 : 4.2) * effDt;
 
-      const rivalSpd = course.rivalSpeed * modeMult * obstacleMult;
-      rivalState.x = Math.min(course.finishX + 40, rivalState.x + rivalSpd * effDt);
-      rivalState.phase += effDt;
-      rivalState.angle += (rivalState.mode === "wheel" ? 7.8 : rivalState.mode === "chaos" ? 5.2 : 4.2) * effDt;
-
-      // Mode-distinct motion for Rival (ONLY spring bounces, matching player rules!)
-      let hopY = 0;
-      if (rivalState.mode === "spring") {
-        hopY = Math.abs(Math.sin(rivalState.phase * 4.8)) * 42;
-      } else if (rivalState.mode === "legs") {
-        hopY = Math.abs(Math.sin(rivalState.phase * 8.5)) * 4;
-      } else if (rivalState.mode === "chaos") {
-        hopY = Math.abs(Math.sin(rivalState.phase * 6.0)) * 3;
+        // Mode-distinct motion (ONLY spring bounces, matching player rules!)
+        let hopY = 0;
+        if (r.mode === "spring") {
+          hopY = Math.abs(Math.sin(r.phase * 4.8)) * 42;
+        } else if (r.mode === "legs") {
+          hopY = Math.abs(Math.sin(r.phase * 8.5)) * 4;
+        } else if (r.mode === "chaos") {
+          hopY = Math.abs(Math.sin(r.phase * 6.0)) * 3;
+        }
+        r.y = sampleTerrainY(r.x) - 44 + r.yLaneOffset - hopY;
+        if (!leadRival || r.x > leadRival.x) leadRival = r;
       }
-      rivalState.y = sampleTerrainY(rivalState.x) - 44 - hopY;
+      if (leadRival) {
+        rivalState = leadRival;
+        rivalCharId = leadRival.id;
+      }
     }
 
     // Particles & camera shake
@@ -2172,45 +2290,59 @@
     camX += (targetCamX - camX) * 0.14;
     camY += (targetCamY - camY) * 0.22;
 
-    // Update HUD progress bar, Live Rank/Gap Tension, Overtake Drama & Final Spurt!
+    // Update 4-Dragon HUD progress bar, Live 1st~4th Standings Bar, Overtake Drama & Final Spurt!
     const pPct = Math.max(3, Math.min(97, (chassis.position.x / course.finishX) * 100));
-    const rPct = Math.max(3, Math.min(97, (rivalState.x / course.finishX) * 100));
     progressFill.style.width = `${pPct}%`;
     minimapPlayer.style.left = `${pPct}%`;
-    minimapRival.style.left = `${rPct}%`;
+    rivals.forEach((r, i) => {
+      if (minimapRivals[i]) {
+        const rPct = Math.max(3, Math.min(97, (r.x / course.finishX) * 100));
+        minimapRivals[i].style.left = `${rPct}%`;
+      }
+    });
     timerVal.textContent = `${elapsedSec.toFixed(1)}s`;
 
     if (raceStarted && !raceFinished) {
-      const gapPx = chassis.position.x - rivalState.x;
+      const standings = updateStandingsBar();
+      const leaderX = standings[0] ? standings[0].x : chassis.position.x;
+      const secondX = standings[1] ? standings[1].x : chassis.position.x;
+      const gapPx = playerRank === 1 ? (chassis.position.x - secondX) : (chassis.position.x - leaderX);
       const gapMeters = Math.round(gapPx / 28);
-      isBehind = gapPx < -28;
-      finalSpurtActive = Math.max(chassis.position.x, rivalState.x) >= course.finishX * 0.78;
+      isBehind = playerRank > 1;
+      finalSpurtActive = Math.max(chassis.position.x, leaderX) >= course.finishX * 0.78;
 
-      // Overtaken / Overtake lead-change drama!
-      if (elapsedSec > 1.2) {
-        if (isBehind && !wasBehind && gapPx < -45) {
-          wasBehind = true;
+      // 4-Dragon Overtake / Overtaken rank-change drama!
+      if (elapsedSec > 1.2 && playerRank !== prevPlayerRank) {
+        if (playerRank > prevPlayerRank) {
           sfxOvertaken();
           speechBubble = {
-            text: lang === "vi" ? "😱 Bị vượt rồi! Bấm cổ vũ!" : lang === "ko" ? "😱 추월당했다!! 응원 탭!" : "😱 추월당했다!! · Bị vượt rồi!!",
+            text: lang === "vi"
+              ? `😱 Xuống hạng ${playerRank}! Bấm cổ vũ!`
+              : lang === "ko"
+                ? `😱 ${playerRank}등으로 밀렸다!! 응원 탭!`
+                : `😱 ${playerRank}등! 추월당했다!! · Hạng ${playerRank}!`,
             timer: 2.0,
           };
-        } else if (!isBehind && wasBehind && gapPx > 35) {
-          wasBehind = false;
+        } else {
           sfxOvertake();
           spawnParticles(chassis.position.x, chassis.position.y - 22, "#fde047", 18);
           speechBubble = {
-            text: lang === "vi" ? "🔥 Vượt lên rồi!! Giữ vững!" : lang === "ko" ? "🔥 역전 성공!! 끝까지 가자!" : "🔥 역전 성공!! · Vượt lên rồi!!",
+            text: lang === "vi"
+              ? `🔥 Lên hạng ${playerRank} rồi!!`
+              : lang === "ko"
+                ? `🔥 역전!! ${playerRank}등 탈환!!`
+                : `🔥 ${playerRank}등 탈환!! · Lên hạng ${playerRank}!`,
             timer: 2.0,
           };
         }
+        prevPlayerRank = playerRank;
       }
 
       // Dramatic subtle heartbeat when trailing in the final 35%!
-      if (isBehind && Math.max(chassis.position.x, rivalState.x) >= course.finishX * 0.65) {
+      if (isBehind && Math.max(chassis.position.x, leaderX) >= course.finishX * 0.65) {
         heartbeatTimer -= dtSec;
         if (heartbeatTimer <= 0) {
-          heartbeatTimer = finalSpurtActive ? 0.58 : 0.85;
+          heartbeatTimer = finalSpurtActive ? 0.55 : 0.82;
           sfxHeartbeat();
         }
       } else {
@@ -2222,18 +2354,22 @@
         rankHud.classList.toggle("is-behind", isBehind && turboActiveSec <= 0);
         rankHud.classList.toggle("is-turbo", turboActiveSec > 0);
         if (turboActiveSec > 0) {
-          rankBadge.textContent = lang === "vi" ? "🔥 TĂNG TỐC!" : "🔥 터보!";
-        } else if (isBehind) {
-          rankBadge.textContent = lang === "vi" ? "😱 Hạng 2" : "😱 2등 추격!";
+          rankBadge.textContent = lang === "vi" ? `🔥 TĂNG TỐC (#${playerRank})` : `🔥 터보! (${playerRank}등)`;
+        } else if (playerRank === 1) {
+          rankBadge.textContent = lang === "vi" ? "🥇 Hạng 1!" : "🥇 1등!";
+        } else if (playerRank === 2) {
+          rankBadge.textContent = lang === "vi" ? "🥈 Hạng 2!" : "🥈 2등 추격!";
+        } else if (playerRank === 3) {
+          rankBadge.textContent = lang === "vi" ? "🥉 Hạng 3!" : "🥉 3등 분발!";
         } else {
-          rankBadge.textContent = lang === "vi" ? "🥇 Hạng 1" : "🥇 1등!";
+          rankBadge.textContent = lang === "vi" ? "😱 Hạng 4!" : "😱 4등 역전각!";
         }
         rankGap.textContent = gapMeters >= 0 ? `+${gapMeters}m` : `${gapMeters}m`;
       }
       if (tensionVignette) {
-        const showTension = (isBehind && gapPx < -40) || finalSpurtActive;
+        const showTension = (isBehind && gapPx < -32) || finalSpurtActive;
         tensionVignette.hidden = !showTension;
-        tensionVignette.classList.toggle("is-spurt", finalSpurtActive);
+        tensionVignette.classList.toggle("is-spurt", finalSpurtActive || playerRank === 4);
       }
       if (spurtBadge) {
         spurtBadge.hidden = !finalSpurtActive;
@@ -2388,6 +2524,7 @@
 
   function finishRace() {
     raceFinished = true;
+    playerFinishTime = elapsedSec;
     winCeremonySec = 0;
     winOverlayShown = false;
     winFireworkTimer = 0.05;
@@ -2395,8 +2532,8 @@
     winConfetti = [];
     slowmoBadge.hidden = true;
     if (modeBanner) modeBanner.hidden = true;
-    const course = COURSES[courseIdx];
-    playerWon = rivalState.x < course.finishX;
+    const finalStandings = updateStandingsBar();
+    playerWon = playerRank === 1;
     const finalTime = Number(elapsedSec.toFixed(1));
     const isNewBest = saveBest(courseIdx, finalTime);
 
@@ -2433,11 +2570,24 @@
       }
     }
 
-    document.getElementById("finish-badge").textContent = playerWon ? tr("winBadge") : tr("loseBadge");
+    const rankBadges = {
+      1: tr("winBadge"),
+      2: lang === "vi" ? "🥈 Hạng 2! Suýt nữa nhất!" : lang === "ko" ? "🥈 아깝다 2등! 다음엔 1등!" : "🥈 2등 은메달! · Hạng 2!",
+      3: lang === "vi" ? "🥉 Hạng 3! Cố thêm chút nhé!" : lang === "ko" ? "🥉 3등 동메달! 조금만 더!" : "🥉 3등 동메달! · Hạng 3!",
+      4: lang === "vi" ? "💦 Hạng 4! Bấm tăng tốc phục thù!" : lang === "ko" ? "💦 4등! 터보로 복수하자!" : "💦 4등! · Hạng 4!",
+    };
+    document.getElementById("finish-badge").textContent = rankBadges[playerRank] || tr("loseBadge");
     document.getElementById("finish-char-img").src = CHARS[playerCharId].src;
     document.getElementById("finish-time").textContent = `${elapsedSec.toFixed(1)}s`;
     document.getElementById("finish-stars").textContent = String(starsCollected);
-    document.getElementById("finish-swaps").textContent = String(swapCount);
+    const finishRankEl = document.getElementById("finish-rank");
+    if (finishRankEl) finishRankEl.textContent = lang === "vi" ? `Hạng ${playerRank}` : `${playerRank}등`;
+    if (finishStandingsEl) {
+      const medals = ["🥇", "🥈", "🥉", "4위"];
+      finishStandingsEl.innerHTML = finalStandings
+        .map((st, idx) => `<span class="fs-chip${st.isMe ? " is-me" : ""}">${medals[idx]} ${st.name} ${st.modeIcon}</span>`)
+        .join("");
+    }
     document.getElementById("finish-record-note").textContent = isNewBest ? tr("newBest") : "";
     bestVal.textContent = `${getBest(courseIdx).toFixed(1)}s`;
 
@@ -2793,37 +2943,42 @@
       rctx.restore();
     }
 
-    // Draw Rival Dragon (uses ALL 4 random modes: wheel/spring/legs/chaos, rendered cleanly under feet!)
+    // Draw ALL 3 Rival Dragon Brothers (each with its own STRICTLY DISTINCT leg shape!)
     if (raceStarted) {
-      rctx.save();
-      rctx.globalAlpha = 0.82;
-      rctx.translate(rivalState.x, rivalState.y);
-      const rModeCfg = MODE_CONFIG[rivalState.mode] || MODE_CONFIG.wheel;
-      // Rival's mode-specific legs/wheel/spring strictly below feet
-      rctx.save();
-      rctx.translate(0, 26);
-      rctx.scale(0.58, 0.58);
-      if (rivalState.mode === "wheel") {
-        drawLegPolyline(rctx, PRESETS.wheel, rivalState.angle, rModeCfg.color, "#334155", 9);
-      } else if (rivalState.mode === "spring") {
-        drawLegPolyline(rctx, PRESETS.zigzag, 0, rModeCfg.color, "#334155", 9);
-      } else if (rivalState.mode === "legs") {
-        const swing = Math.sin(rivalState.phase * 9.5) * 0.6;
-        drawLegPolyline(rctx, [{ x: -16, y: 0 }, { x: -24, y: 36 }], swing, CHARS[rivalCharId].color, "#334155", 9);
-        drawLegPolyline(rctx, [{ x: 16, y: 0 }, { x: 24, y: 36 }], -swing, rModeCfg.color, "#334155", 9);
-      } else {
-        drawLegPolyline(rctx, RIVAL_CONFIG.chaosShape, rivalState.angle, rModeCfg.color, "#334155", 9);
+      for (let i = rivals.length - 1; i >= 0; i -= 1) {
+        const r = rivals[i];
+        rctx.save();
+        rctx.globalAlpha = r.alpha;
+        rctx.translate(r.x, r.y);
+        const rModeCfg = MODE_CONFIG[r.mode] || MODE_CONFIG.wheel;
+        const rChar = CHARS[r.id];
+        const rImg = charImages[r.id];
+        // Draw rival dragon + its bold distinct leg shape
+        if (rImg && rImg.complete) {
+          rctx.drawImage(rImg, -26, -34, 52, 52);
+        }
+        rctx.save();
+        rctx.translate(0, 10);
+        rctx.scale(0.68, 0.68);
+        if (r.mode === "wheel") {
+          drawLegPolyline(rctx, PRESETS.wheel, r.angle, rModeCfg.color, "#334155", 9);
+        } else if (r.mode === "spring") {
+          drawLegPolyline(rctx, PRESETS.zigzag, 0, rModeCfg.color, "#334155", 9);
+        } else if (r.mode === "legs") {
+          const swing = Math.sin(r.phase * 9.5) * 0.45;
+          drawLegPolyline(rctx, [{ x: -16, y: 0 }, { x: -24, y: 40 }], swing, rChar.color, "#334155", 9);
+          drawLegPolyline(rctx, [{ x: 16, y: 0 }, { x: 24, y: 40 }], -swing, rModeCfg.color, "#334155", 9);
+        } else {
+          drawLegPolyline(rctx, r.chaosPts || RIVAL_CONFIG.chaosShape, r.angle, rModeCfg.color, "#334155", 9);
+        }
+        rctx.restore();
+        rctx.fillStyle = rModeCfg.color;
+        rctx.font = "900 10px sans-serif";
+        rctx.textAlign = "center";
+        const rName = lang === "vi" ? rChar.vi : rChar.ko;
+        rctx.fillText(`${rModeCfg.icon} ${rName}`, 0, -37);
+        rctx.restore();
       }
-      rctx.restore();
-      const rImg = charImages[rivalCharId];
-      if (rImg && rImg.complete) {
-        rctx.drawImage(rImg, -26, -34, 52, 52);
-      }
-      rctx.fillStyle = rModeCfg.color;
-      rctx.font = "900 10.5px sans-serif";
-      rctx.textAlign = "center";
-      rctx.fillText(`${rModeCfg.icon} RIVAL`, 0, -38);
-      rctx.restore();
     }
 
     // Classic Draw Climber natural 3-layer order: Back Leg -> Kkoryong (+ 끙끙 flush) -> Front Rotating Leg/Wheel!
@@ -3184,14 +3339,20 @@
 
   document.querySelectorAll(".char-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (raceStarted && !raceFinished) return;
       const id = btn.dataset.char;
       if (!CHARS[id]) return;
       playerCharId = id;
-      rivalCharId = pickRival(playerCharId);
+      rivals = buildThreeRivals(playerCharId);
+      rivalState = rivals[0];
+      rivalCharId = rivals[0].id;
       document.querySelectorAll(".char-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.char === id));
       minimapPlayer.src = CHARS[playerCharId].src;
-      minimapRival.src = CHARS[rivalCharId].src;
+      rivals.forEach((r, i) => {
+        if (minimapRivals[i]) minimapRivals[i].src = CHARS[r.id].src;
+      });
       document.getElementById("brand-avatar").src = CHARS[playerCharId].src;
+      updateStandingsBar();
       if (currentLegPts.length) drawPadThumbnail();
       sfxSwap();
     });
@@ -3270,7 +3431,10 @@
         playerY: Math.round(chassis ? chassis.position.y : 0),
         rivalX: Math.round(rivalState ? rivalState.x : 0),
         rivalMode: rivalState ? rivalState.mode : "wheel",
-        rivalSwapCount: rivalState ? rivalState.swapCount : 0,
+        rivalSwapCount: rivals.reduce((acc, r) => acc + (r.swapCount || 0), 0),
+        playerRank,
+        rivals: rivals.map((r) => ({ id: r.id, mode: r.mode, x: Math.round(r.x), swapCount: r.swapCount })),
+        standings: getStandings().map((s) => ({ rank: s.rank, id: s.id, isMe: s.isMe, mode: s.mode, x: Math.round(s.x) })),
         finishX: COURSES[courseIdx].finishX,
         starsCollected,
         swapCount,

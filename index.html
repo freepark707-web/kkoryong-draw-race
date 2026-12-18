@@ -39,7 +39,9 @@
         <div class="hud-stats">
           <div class="progress-track" aria-label="Course progress">
             <div class="progress-fill" id="progress-fill"></div>
-            <img class="progress-racer rival" id="minimap-rival" src="assets/chars/ttungryong.png" alt="Rival" />
+            <img class="progress-racer rival" id="minimap-rival-0" src="assets/chars/ttungryong.png" alt="Rival 1" />
+            <img class="progress-racer rival" id="minimap-rival-1" src="assets/chars/gwiryeong.png" alt="Rival 2" />
+            <img class="progress-racer rival" id="minimap-rival-2" src="assets/chars/naryong.png" alt="Rival 3" />
             <img class="progress-racer player" id="minimap-player" src="assets/chars/kkoryong.png" alt="Player" />
             <span class="progress-flag">🏁</span>
           </div>
@@ -48,6 +50,13 @@
             <span class="stat-pill">⭐ <strong id="stars-val">0</strong></span>
             <span class="stat-pill best">🏆 <strong id="best-val">--</strong></span>
           </div>
+        </div>
+        <!-- Live 1st~4th Grand Prix Standings Strip -->
+        <div class="standings-bar" id="standings-bar" aria-label="Live 1st to 4th standings">
+          <div class="standing-slot" id="standing-slot-0"></div>
+          <div class="standing-slot" id="standing-slot-1"></div>
+          <div class="standing-slot" id="standing-slot-2"></div>
+          <div class="standing-slot" id="standing-slot-3"></div>
         </div>
       </section>
 
@@ -84,8 +93,9 @@
             <div class="finish-metrics">
               <div><span id="fm-time-lbl">기록 · Thời gian</span><strong id="finish-time">0.0s</strong></div>
               <div><span id="fm-stars-lbl">별 · Sao</span><strong id="finish-stars">0</strong></div>
-              <div><span id="fm-swaps-lbl">변신 · Đổi chân</span><strong id="finish-swaps">0</strong></div>
+              <div><span id="fm-swaps-lbl">순위 · Hạng</span><strong id="finish-rank">1등</strong></div>
             </div>
+            <div class="finish-standings" id="finish-standings"></div>
             <p id="finish-record-note" class="finish-record-note"></p>
             <div class="finish-actions">
               <button type="button" id="btn-next-course" class="btn-primary">다음 코스 · Màn tiếp →</button>
