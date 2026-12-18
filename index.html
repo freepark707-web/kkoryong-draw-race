@@ -60,6 +60,12 @@
         </div>
       </section>
 
+      <!-- Ghost Friend Challenge Banner (visible when opened via ?ghost=... link!) -->
+      <div class="ghost-banner" id="ghost-challenge-banner" hidden>
+        <span id="ghost-banner-text">🔥 친구 도전장 도착! 내 다리 이길 수 있어?</span>
+        <button type="button" id="btn-clear-ghost" class="ghost-clear-btn" aria-label="Close">✕</button>
+      </div>
+
       <!-- Main Physics Race Canvas -->
       <section class="stage-wrap">
         <canvas id="race-canvas" width="540" height="360"></canvas>
@@ -69,6 +75,7 @@
           <span id="rank-gap" class="rank-gap">0m</span>
         </div>
         <div id="spurt-badge" class="spurt-badge" hidden>🔥 막판 스퍼트!! · NƯỚC RÚT!!</div>
+        <div id="item-banner" class="item-banner" aria-live="polite" hidden></div>
         <div id="slowmo-badge" class="slowmo-badge" hidden>⏱️ 다리 변신 중! · Đang vẽ chân...</div>
         <div id="mode-banner" class="mode-banner" aria-live="polite" hidden></div>
         <div id="hint-banner" class="hint-banner">👇 아래 네모에 다리를 쓱 그려보세요! · Vẽ chân ở ô bên dưới!</div>
@@ -79,6 +86,7 @@
           <div class="finish-card" id="finish-card">
             <div class="win-sunburst" aria-hidden="true"></div>
             <div class="finish-badge" id="finish-badge">🏆 1등 대우승!! · VÔ ĐỊCH!!</div>
+            <div class="leg-title-pill" id="finish-leg-title">🏆 S급 · 전설의 감자바퀴!</div>
             <div class="win-streak-pill" id="win-streak-pill" hidden></div>
             <div class="finish-visuals">
               <div class="finish-char-wrap">
@@ -97,6 +105,11 @@
             </div>
             <div class="finish-standings" id="finish-standings"></div>
             <p id="finish-record-note" class="finish-record-note"></p>
+            <div class="finish-share-row">
+              <button type="button" id="btn-share-ghost" class="btn-viral-ghost">🔥 도전장 · Thách bạn!</button>
+              <button type="button" id="btn-save-card" class="btn-viral-card">📸 짤 저장 · Lưu ảnh!</button>
+            </div>
+            <p id="share-toast" class="share-toast" hidden></p>
             <div class="finish-actions">
               <button type="button" id="btn-next-course" class="btn-primary">다음 코스 · Màn tiếp →</button>
               <button type="button" id="btn-retry" class="btn-secondary">🔄 다시 달리기 · Chơi lại</button>

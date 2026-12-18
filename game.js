@@ -178,6 +178,28 @@
     tone(base, 0.16, "triangle", 0.11, 0, base * 0.84);
     tone(base * 1.18, 0.14, "sine", 0.07, 0.07, base * 1.32);
   }
+  function sfxEggCrack() {
+    tone(520, 0.08, "triangle", 0.16, 0, 880);
+    tone(780, 0.11, "sine", 0.14, 0.05, 1240);
+    tone(1046, 0.14, "sine", 0.12, 0.11, 1480);
+  }
+  function sfxJumbo() {
+    tone(180, 0.18, "sawtooth", 0.12, 0, 440);
+    tone(260, 0.22, "triangle", 0.14, 0.08, 660);
+  }
+  function sfxRocket() {
+    tone(320, 0.28, "sawtooth", 0.09, 0, 1280);
+    tone(640, 0.22, "sine", 0.11, 0.06, 1520);
+  }
+  function sfxThunder() {
+    tone(240, 0.12, "sawtooth", 0.13, 0, 95);
+    tone(880, 0.08, "square", 0.09, 0.04, 320);
+    tone(150, 0.22, "triangle", 0.12, 0.09, 68);
+  }
+  function sfxHoneyDrop() {
+    tone(420, 0.14, "sine", 0.13, 0, 220);
+    tone(260, 0.16, "triangle", 0.11, 0.07, 190);
+  }
   function sfxFirework(delay = 0) {
     if (!soundOn) return;
     const ctx = ensureCtx();
@@ -470,6 +492,55 @@
     autoHopSec: 2.2,       // Kid-safe guaranteed "영차!" climb hop after funny 끙끙 so EVERY shape finishes!
   };
 
+  // ④ 100% Kkoryong-Original Magic Dragon Egg Items (Copyright-clean original 4-Brother items!)
+  const ITEM_CONFIG = {
+    eggRadius: 21,
+    pickupDist: 50,
+    jumbo: {
+      id: "jumbo",
+      icon: "🍩",
+      ko: "🍩 뚱룡이 왕도넛! 점보 거대화!!",
+      vi: "🍩 Bánh Donut Khổng Lồ!!",
+      both: "🍩 왕도넛 거대화!! · Donut Khổng Lồ!!",
+      color: "#ec4899",
+      durationSec: 3.5,
+      scale: 1.62,
+      speedMult: 1.48,
+    },
+    rocket: {
+      id: "rocket",
+      icon: "🫧",
+      ko: "🫧 꼬룡이 무지개 버블 로켓!!",
+      vi: "🫧 Tên Lửa Bong Bóng Cầu Vồng!!",
+      both: "🫧 무지개 버블 로켓!! · Tên Lửa Cầu Vồng!!",
+      color: "#0ea5e9",
+      durationSec: 2.5,
+      speedMult: 1.68,
+      hoverHeight: 42,
+    },
+    cloud: {
+      id: "cloud",
+      icon: "🌩️",
+      ko: "🌩️ 장난꾸러기 먹구름! 1등 찌릿!!",
+      vi: "🌩️ Mây Sấm Nghịch Ngợm! Giật Hạng 1!!",
+      both: "🌩️ 먹구름 찌릿!! · Mây Sấm Giật Hạng 1!!",
+      color: "#8b5cf6",
+      durationSec: 2.0,
+      stunSec: 2.0,
+    },
+    honey: {
+      id: "honey",
+      icon: "🍯",
+      ko: "🍯 꿀단지 투척! 뒤따르는 친구 끈끈이!",
+      vi: "🍯 Thả Hũ Mật Ong! Bẫy Bạn Phía Sau!",
+      both: "🍯 꿀단지 함정 투척! · Thả Bẫy Mật Ong!",
+      color: "#f59e0b",
+      durationSec: 1.4,
+      puddleW: 115,
+      rivalSlowSec: 2.4,
+    },
+  };
+
   // ===== ③ OBSTACLE / TRAP CONFIG (9 kid-friendly types, tuned for fun visible reactions!) =====
   const OBSTACLE_CONFIG = {
     step:   { ko: "턱",         vi: "Bậc",       fill: "#fb923c", stroke: "#ea580c", friction: 0.98, restitution: 0.02 },
@@ -501,6 +572,7 @@
         { type: "bounce", x: 3960, w: 88,  h: 18 },
       ],
       stars: [[480, 255], [960, 210], [1840, 255], [2900, 190], [3220, 170], [3980, 125], [4680, 245]],
+      eggs: [[720, 266], [1560, 266], [2540, 266], [3620, 212], [4420, 266]],
     },
     {
       id: "donut",
@@ -518,6 +590,7 @@
         { type: "moving", x: 4580, w: 130, h: 20, axis: "y", range: 26, speedHz: 0.45 },
       ],
       stars: [[520, 255], [1040, 235], [2240, 230], [3420, 185], [4580, 185], [5280, 245]],
+      eggs: [[780, 266], [1760, 266], [2980, 266], [4120, 266], [5060, 266]],
     },
     {
       id: "legend",
@@ -537,6 +610,7 @@
         { type: "bounce", x: 5620, w: 90,  h: 18 },
       ],
       stars: [[480, 255], [960, 215], [1980, 235], [3020, 225], [4080, 210], [5040, 180], [5680, 145], [6080, 245]],
+      eggs: [[700, 266], [1620, 266], [2680, 266], [3720, 266], [4720, 266], [5880, 266]],
     },
   ];
 
@@ -671,6 +745,10 @@
     for (const [sx, sy] of (course.stars || [])) {
       items.stars.push({ x: sx, y: sy, r: 15, taken: false });
     }
+    // 100% Kkoryong-Original Magic Dragon Eggs along the track!
+    for (const [ex, ey] of (course.eggs || [])) {
+      items.eggs.push({ x: ex, y: ey, r: ITEM_CONFIG.eggRadius, taken: false, phase: Math.random() * Math.PI * 2 });
+    }
   }
 
   const COURSES = COURSE_DATA;
@@ -791,6 +869,14 @@
   const rankBadge = document.getElementById("rank-badge");
   const rankGap = document.getElementById("rank-gap");
   const spurtBadge = document.getElementById("spurt-badge");
+  const itemBanner = document.getElementById("item-banner");
+  const ghostBanner = document.getElementById("ghost-challenge-banner");
+  const ghostBannerText = document.getElementById("ghost-banner-text");
+  const btnClearGhost = document.getElementById("btn-clear-ghost");
+  const finishLegTitleEl = document.getElementById("finish-leg-title");
+  const btnShareGhost = document.getElementById("btn-share-ghost");
+  const btnSaveCard = document.getElementById("btn-save-card");
+  const shareToast = document.getElementById("share-toast");
   const finishOverlay = document.getElementById("finish-overlay");
   const progressFill = document.getElementById("progress-fill");
   const minimapPlayer = document.getElementById("minimap-player");
@@ -900,9 +986,16 @@
   let iceSlipPhase = 0;
   let climbAssistCooldown = 0;
   let climbAssistCount = 0;
+  let activeItemType = null;   // "jumbo" | "rocket" | "cloud" | "honey" | null
+  let activeItemSec = 0;       // Remaining seconds of active Magic Dragon Egg item
+  let itemBannerTimer = 0;
+  let itemsCollected = 0;
+  let itemHistory = [];
+  let activeGhost = null;      // Friend Ghost Challenge payload from ?ghost=...
+  let lastLegTitle = { grade: "S", ko: "전설의 감자바퀴", vi: "Bánh xe khoai tây" };
   let speechBubble = { text: "", timer: 0 };
 
-  let courseItems = { stars: [], trampolines: [], boosters: [], ceilings: [], zones: [] };
+  let courseItems = { stars: [], eggs: [], droppedHoneys: [], trampolines: [], boosters: [], ceilings: [], zones: [] };
   let particles = [];
   let rivals = [];          // All 3 other Dragon Brothers (each with a STRICTLY DISTINCT leg mode!)
   let rivalState = { x: 110, y: 270, angle: 0, mode: "wheel" }; // Alias to leading rival
@@ -1010,20 +1103,29 @@
         return { x: Math.cos(a) * rad, y: Math.sin(a) * rad };
       }),
     ];
-    return others.map((charId, idx) => ({
-      id: charId,
-      x: 110 - idx * 4,
-      y: 270,
-      yLaneOffset: -6 - idx * 7,
-      alpha: 0.88 - idx * 0.06,
-      angle: 0,
-      mode: distinctModes[idx],
-      chaosPts: chaosVariants[idx % chaosVariants.length],
-      paceBias: 0.94 + Math.random() * 0.12,
-      phase: idx * 0.9,
-      swapCount: 0,
-      finishTime: null,
-    }));
+    return others.map((charId, idx) => {
+      const useGhost = idx === 0 && activeGhost && activeGhost.strokes && activeGhost.strokes.length > 0;
+      const gCharId = useGhost && CHARS[activeGhost.ch] ? activeGhost.ch : charId;
+      return {
+        id: gCharId,
+        isGhost: Boolean(useGhost),
+        ghostTime: useGhost ? activeGhost.t : null,
+        customStrokes: useGhost ? activeGhost.strokes : null,
+        x: 110 - idx * 4,
+        y: 270,
+        yLaneOffset: -6 - idx * 7,
+        alpha: useGhost ? 0.96 : 0.88 - idx * 0.06,
+        angle: 0,
+        mode: useGhost ? (activeGhost.m || "chaos") : distinctModes[idx],
+        chaosPts: chaosVariants[idx % chaosVariants.length],
+        paceBias: 0.94 + Math.random() * 0.12,
+        phase: idx * 0.9,
+        swapCount: 0,
+        stunSec: 0,
+        honeySlowSec: 0,
+        finishTime: null,
+      };
+    });
   }
 
   function getStandings() {
@@ -1032,6 +1134,7 @@
       {
         id: playerCharId,
         isMe: true,
+        isGhost: false,
         x: px,
         mode: raceStarted ? currentMode : null,
         finishTime: playerFinishTime,
@@ -1039,6 +1142,7 @@
       ...rivals.map((r) => ({
         id: r.id,
         isMe: false,
+        isGhost: Boolean(r.isGhost),
         x: r.x,
         mode: r.mode,
         finishTime: r.finishTime,
@@ -1053,10 +1157,295 @@
     return list.map((item, idx) => ({
       ...item,
       rank: idx + 1,
-      name: lang === "vi" ? CHARS[item.id].vi : CHARS[item.id].ko,
+      name: item.isGhost
+        ? (lang === "vi" ? "👻 Bạn" : "👻 친구")
+        : (lang === "vi" ? CHARS[item.id].vi : CHARS[item.id].ko),
       src: CHARS[item.id].src,
       modeIcon: item.mode ? (MODE_CONFIG[item.mode] || MODE_CONFIG.chaos).icon : "✏️",
     }));
+  }
+
+  // ===== V16 VIRAL ENGINE: MAGIC DRAGON EGG ITEMS + GHOST CHALLENGE + LEG APPRAISAL + BRAG CARD =====
+  function showSpeech(text, timer = 1.6) {
+    speechBubble = { text, timer };
+  }
+
+  function showItemBanner(cfg) {
+    if (!itemBanner || !cfg) return;
+    itemBanner.textContent = lang === "vi" ? cfg.vi : lang === "ko" ? cfg.ko : cfg.both;
+    itemBanner.style.background = `linear-gradient(135deg, ${cfg.color}, #f59e0b)`;
+    itemBanner.hidden = false;
+    itemBannerTimer = 2.1;
+  }
+
+  function activateMagicItem(forcedType = null) {
+    let pick = forcedType;
+    if (!pick) {
+      // Comeback weighting: trailing players get juicy comeback items more often!
+      const pool = playerRank >= 3
+        ? ["jumbo", "rocket", "cloud", "jumbo", "rocket", "honey"]
+        : ["jumbo", "rocket", "cloud", "honey"];
+      pick = pool[Math.floor(Math.random() * pool.length)];
+    }
+    const cfg = ITEM_CONFIG[pick] || ITEM_CONFIG.jumbo;
+    activeItemType = cfg.id;
+    activeItemSec = cfg.durationSec;
+    itemsCollected += 1;
+    itemHistory.push(cfg.id);
+    showItemBanner(cfg);
+    shakeTime = Math.max(shakeTime, 0.22);
+
+    if (cfg.id === "jumbo") {
+      sfxJumbo();
+      spawnParticles(chassis.position.x, chassis.position.y, "#ec4899", 28);
+      showSpeech(lang === "vi" ? "🍩 KHỔNG LỒ!!" : "🍩 점보 거대화!!", 1.8);
+    } else if (cfg.id === "rocket") {
+      sfxRocket();
+      launchGraceTimer = Math.max(launchGraceTimer, cfg.durationSec + 0.35);
+      spawnParticles(chassis.position.x, chassis.position.y, "#38bdf8", 28);
+      showSpeech(lang === "vi" ? "🫧 BAY LÊN NÀO!!" : "🫧 무지개 로켓!!", 1.8);
+    } else if (cfg.id === "cloud") {
+      sfxThunder();
+      // Target the leading rival (1st place rival!)
+      const target = rivals.slice().sort((a, b) => b.x - a.x)[0];
+      if (target) {
+        target.stunSec = Math.max(target.stunSec || 0, cfg.stunSec);
+        spawnParticles(target.x, target.y - 24, "#fde047", 24);
+      }
+      showSpeech(lang === "vi" ? "🌩️ GIẬT HẠNG 1!!" : "🌩️ 1등 찌릿!!", 1.8);
+    } else if (cfg.id === "honey") {
+      sfxHoneyDrop();
+      const dropX = Math.max(80, chassis.position.x - 54);
+      const dropY = sampleTerrainY(dropX);
+      courseItems.droppedHoneys.push({ x: dropX, y: dropY, w: cfg.puddleW, life: 16 });
+      spawnParticles(dropX, dropY - 8, "#f59e0b", 18);
+      showSpeech(lang === "vi" ? "🍯 BẪY MẬT ONG!" : "🍯 꿀단지 투척!", 1.5);
+    }
+    return cfg.id;
+  }
+
+  function showShareToast(msg) {
+    if (!shareToast) return;
+    shareToast.textContent = msg;
+    shareToast.hidden = false;
+    clearTimeout(showShareToast._t);
+    showShareToast._t = setTimeout(() => { shareToast.hidden = true; }, 3200);
+  }
+
+  function evaluateLegTitle() {
+    const rad = currentLegRadius || 30;
+    const isTiny = rad < 25;
+    const isGiant = rad > 46;
+    const isLumpyWheel = currentMode === "wheel" && wheelRoundnessMult < 0.92;
+    const won = playerRank === 1;
+
+    if (won && isTiny) {
+      return { grade: "SSS", ko: "미니 개미다리 신화!", vi: "Huyền thoại chân kiến tí hon!" };
+    }
+    if (won && currentMode === "chaos") {
+      return { grade: "SSS", ko: "전설의 낙서 천재!", vi: "Thiên tài vẽ bậy vô địch!" };
+    }
+    if (isLumpyWheel) {
+      return { grade: won ? "S+" : "A", ko: "전설의 감자바퀴!", vi: "Bánh xe khoai tây huyền thoại!" };
+    }
+    if (currentMode === "legs" && climbAssistCount >= 2) {
+      return { grade: won ? "S+" : "A+", ko: "계단 파괴 갈고리 신!", vi: "Thần móc leo cầu thang!" };
+    }
+    if (currentMode === "spring") {
+      return { grade: won ? "S" : "A", ko: "탱탱볼 스프링 달인!", vi: "Cao thủ lò xo siêu nảy!" };
+    }
+    if (currentMode === "wheel") {
+      return { grade: won ? "S" : "A", ko: "황금 프로펠러 바퀴!", vi: "Bánh xe vàng siêu tốc!" };
+    }
+    if (isGiant) {
+      return { grade: won ? "S+" : "B+", ko: "대왕 도깨비 다리!", vi: "Đôi chân khổng lồ bá đạo!" };
+    }
+    return { grade: won ? "S" : "B+", ko: "이걸로 완주하다니?!", vi: "Vẽ vậy mà vẫn về đích?!" };
+  }
+
+  function encodeGhostChallenge() {
+    const strokesToPack = (currentLegStrokes && currentLegStrokes.length ? currentLegStrokes : [PRESETS.wheel]).slice(0, 2);
+    const compactStrokes = strokesToPack.map((s) => {
+      const step = Math.max(1, Math.floor(s.length / 10));
+      const pts = [];
+      for (let i = 0; i < s.length && pts.length < 11; i += step) {
+        pts.push([Math.round(s[i].x), Math.round(s[i].y)]);
+      }
+      const last = s[s.length - 1];
+      if (last && pts.length < 12) pts.push([Math.round(last.x), Math.round(last.y)]);
+      return pts;
+    });
+    const payload = {
+      c: courseIdx,
+      ch: playerCharId,
+      m: currentMode,
+      t: Number(Math.max(8, elapsedSec || 32).toFixed(1)),
+      s: compactStrokes,
+    };
+    const json = JSON.stringify(payload);
+    const b64 = btoa(json).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const base = `${window.location.origin}${window.location.pathname}`;
+    return `${base}?c=${courseIdx}&ghost=${b64}`;
+  }
+
+  function decodeGhostChallenge(encoded) {
+    if (!encoded) return null;
+    try {
+      const pad = encoded.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((encoded.length + 3) % 4);
+      const data = JSON.parse(atob(pad));
+      if (!data || !Array.isArray(data.s) || !data.s.length) return null;
+      const strokes = data.s
+        .map((st) => (Array.isArray(st) ? st.filter((p) => Array.isArray(p) && p.length >= 2).map(([x, y]) => ({ x: Number(x) || 0, y: Number(y) || 0 })) : []))
+        .filter((st) => st.length >= 2);
+      if (!strokes.length) return null;
+      return {
+        c: Math.max(0, Math.min(COURSES.length - 1, Number(data.c) || 0)),
+        ch: CHARS[data.ch] ? data.ch : "kkoryong",
+        m: MODE_CONFIG[data.m] ? data.m : "chaos",
+        t: Math.max(8, Math.min(120, Number(data.t) || 35)),
+        strokes,
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function updateGhostBanner() {
+    if (!ghostBanner || !ghostBannerText) return;
+    if (!activeGhost) {
+      ghostBanner.hidden = true;
+      return;
+    }
+    ghostBanner.hidden = false;
+    ghostBannerText.textContent = lang === "vi"
+      ? `🔥 Thách đấu từ bạn! [${activeGhost.t.toFixed(1)}s] Đánh bại đôi chân kỳ dị của bạn ấy!`
+      : lang === "ko"
+        ? `🔥 친구 도전장 도착! [${activeGhost.t.toFixed(1)}s] 친구의 괴상한 다리를 이겨라!`
+        : `🔥 친구 도전장 [${activeGhost.t.toFixed(1)}s] · Thách đấu từ bạn!`;
+  }
+
+  function renderBragCardDataUrl() {
+    const cw = 720, ch = 960;
+    const c = document.createElement("canvas");
+    c.width = cw;
+    c.height = ch;
+    const ctx = c.getContext("2d");
+
+    // 1) Vibrant storybook gradient backdrop
+    const bg = ctx.createLinearGradient(0, 0, 0, ch);
+    bg.addColorStop(0, playerWon ? "#fef08a" : "#e0f2fe");
+    bg.addColorStop(0.45, playerWon ? "#fbcfe8" : "#ddd6fe");
+    bg.addColorStop(1, "#ffffff");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, cw, ch);
+
+    // 2) Subtle golden sunburst rays behind hero
+    ctx.save();
+    ctx.translate(cw / 2, 310);
+    ctx.fillStyle = playerWon ? "rgba(250, 204, 21, 0.22)" : "rgba(56, 189, 248, 0.16)";
+    for (let i = 0; i < 12; i += 1) {
+      ctx.rotate((Math.PI * 2) / 12);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-42, -520);
+      ctx.lineTo(42, -520);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 3) Header title + rank badge
+    ctx.fillStyle = "#ec4899";
+    ctx.beginPath();
+    ctx.roundRect(110, 44, 500, 66, 33);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 30px 'Pretendard', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(playerWon ? "🏆 1등 대우승!! · VÔ ĐỊCH!!" : `🏁 ${playerRank}등 완주! · Hạng ${playerRank}!`, cw / 2, 88);
+
+    // 4) Official Dragon Brother + Crown + Player's Actual Drawn Leg!
+    const pImg = charImages[playerCharId];
+    if (pImg && pImg.complete) {
+      ctx.drawImage(pImg, cw / 2 - 120, 145, 240, 240);
+    }
+    if (playerWon) {
+      ctx.font = "68px sans-serif";
+      ctx.fillText("👑", cw / 2, 165);
+    }
+
+    // Drawn Leg Polaroid Showcase
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#f472b6";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(85, 405, 550, 225, 28);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#6c6288";
+    ctx.font = "800 19px 'Pretendard', sans-serif";
+    ctx.fillText("✏️ 내가 그린 전설의 다리 · Đôi chân huyền thoại", cw / 2, 444);
+
+    if (currentLegStrokes.length) {
+      ctx.save();
+      ctx.translate(cw / 2, 535);
+      ctx.scale(1.55, 1.55);
+      for (const s of legBStrokes) {
+        drawLegPolyline(ctx, s, legBSplitMode ? 0 : Math.PI, CHARS[playerCharId].color, "#1e1b4b", 9);
+      }
+      for (const s of legAStrokes) {
+        drawLegPolyline(ctx, s, 0, CHARS[playerCharId].legColor, "#1e1b4b", 9);
+      }
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 5) Hilarious Grade + Nickname Appraisal
+    const titleObj = lastLegTitle || evaluateLegTitle();
+    ctx.fillStyle = "#6b21a8";
+    ctx.font = "900 36px 'Pretendard', sans-serif";
+    ctx.fillText(`[${titleObj.grade}급] ${titleObj.ko}`, cw / 2, 695);
+    ctx.fillStyle = "#9333ea";
+    ctx.font = "800 22px 'Pretendard', sans-serif";
+    ctx.fillText(titleObj.vi, cw / 2, 730);
+
+    // 6) Record pills
+    ctx.fillStyle = "#fff7ed";
+    ctx.strokeStyle = "#fdba74";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(90, 760, 540, 82, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#271f3e";
+    ctx.font = "900 28px 'Pretendard', sans-serif";
+    ctx.fillText(`⏱️ ${elapsedSec.toFixed(1)}s   ·   ⭐ ${starsCollected}   ·   🥚 ${itemsCollected}`, cw / 2, 811);
+
+    // 7) Viral CTA footer
+    ctx.fillStyle = "#db2777";
+    ctx.font = "900 26px 'Pretendard', sans-serif";
+    ctx.fillText("🔥 나 이길 수 있어? 도전해봐! · Thách bạn thắng tôi!", cw / 2, 892);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "700 18px 'Pretendard', sans-serif";
+    ctx.fillText("꼬룡이 그려서 달린다! · freepark707-web.github.io/kkoryong-draw-race", cw / 2, 930);
+
+    return c.toDataURL("image/png");
+  }
+
+  function downloadBragCard() {
+    const dataUrl = renderBragCardDataUrl();
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = `kkoryong_draw_race_${playerCharId}_${elapsedSec.toFixed(1)}s.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showShareToast(lang === "vi" ? "📸 Đã lưu ảnh khoe thành tích!" : "📸 자랑 짤 저장 완료! 카톡/인스타에 올려보세요!");
+    return dataUrl;
   }
 
   function updateStandingsBar() {
@@ -1773,7 +2162,7 @@
     staticVisuals = [];
     seesawBodies = [];
     movingBlocks = [];
-    courseItems = { stars: [], trampolines: [], boosters: [], ceilings: [], zones: [], ices: [], stickies: [], winds: [], gaps: [], steps: [] };
+    courseItems = { stars: [], eggs: [], droppedHoneys: [], trampolines: [], boosters: [], ceilings: [], zones: [], ices: [], stickies: [], winds: [], gaps: [], steps: [] };
     particles = [];
 
     // Left start wall so player never rolls off backward
@@ -1856,6 +2245,14 @@
     iceSlipPhase = 0;
     climbAssistCooldown = 0;
     climbAssistCount = 0;
+    activeItemType = null;
+    activeItemSec = 0;
+    itemBannerTimer = 0;
+    itemsCollected = 0;
+    itemHistory = [];
+    if (itemBanner) itemBanner.hidden = true;
+    if (shareToast) shareToast.hidden = true;
+    updateGhostBanner();
     speechBubble = { text: "", timer: 0 };
     if (appEl) appEl.classList.remove("is-racing");
     syncStageCanvasSize();
@@ -2040,12 +2437,39 @@
         }
       }
 
-      // Compute mode-specific real handicap multipliers (Spring beats Sticky, Legs/Spikes beat Ice & Wind!)
-      const stickyActive = onSticky && currentMode !== "spring" && turboActiveSec <= 0;
+      // Advance active Magic Dragon Egg item timers
+      if (activeItemSec > 0) {
+        activeItemSec = Math.max(0, activeItemSec - effDt);
+        if (activeItemSec <= 0) activeItemType = null;
+      }
+      if (itemBannerTimer > 0) {
+        itemBannerTimer = Math.max(0, itemBannerTimer - dtSec);
+        if (itemBannerTimer <= 0 && itemBanner) itemBanner.hidden = true;
+      }
+      const isJumbo = activeItemType === "jumbo" && activeItemSec > 0;
+      const isRocket = activeItemType === "rocket" && activeItemSec > 0;
+
+      // Compute mode-specific real handicap multipliers (Spring beats Sticky, Legs/Spikes beat Ice & Wind! Jumbo & Rocket crush hazards!)
+      const stickyActive = onSticky && currentMode !== "spring" && turboActiveSec <= 0 && !isJumbo && !isRocket;
       const stickyOmegaMult = stickyActive ? OBSTACLE_CONFIG.sticky.omegaMult : 1.0;
       const stickySpeedMult = stickyActive ? 0.22 : 1.0;
-      const iceSpinMult = onIce ? (currentMode === "wheel" ? OBSTACLE_CONFIG.ice.wheelSpinMult : 1.25) : 1.0;
-      const iceGripMult = onIce ? (currentMode === "wheel" ? OBSTACLE_CONFIG.ice.wheelGripMult : OBSTACLE_CONFIG.ice.legGripMult) : 1.0;
+      const iceSpinMult = (onIce && !isRocket) ? (currentMode === "wheel" ? OBSTACLE_CONFIG.ice.wheelSpinMult : 1.25) : 1.0;
+      const iceGripMult = (onIce && !isJumbo && !isRocket) ? (currentMode === "wheel" ? OBSTACLE_CONFIG.ice.wheelGripMult : OBSTACLE_CONFIG.ice.legGripMult) : 1.0;
+
+      // Apply Jumbo Donut Rampage / Rainbow Bubble Rocket powerups!
+      if (isJumbo) {
+        const jumboVx = Math.max(chassis.velocity.x, 3.6 * ITEM_CONFIG.jumbo.speedMult);
+        Body.setVelocity(chassis, { x: Math.min(jumboVx, 5.6), y: chassis.velocity.y });
+        if (Math.random() < 0.35) spawnParticles(chassis.position.x - 16, chassis.position.y + 18, "#ec4899", 2);
+      } else if (isRocket) {
+        const hoverY = sampleTerrainY(chassis.position.x) - 52 - ITEM_CONFIG.rocket.hoverHeight;
+        const vyLift = Math.max(-4.5, Math.min(3.0, (hoverY - chassis.position.y) * 0.16));
+        Body.setVelocity(chassis, { x: Math.max(chassis.velocity.x, 4.6 * ITEM_CONFIG.rocket.speedMult * 0.72), y: vyLift });
+        if (Math.random() < 0.65) {
+          const bCols = ["#f43f5e", "#f59e0b", "#fde047", "#34d399", "#38bdf8", "#a855f7"];
+          spawnParticles(chassis.position.x - 26, chassis.position.y + 4, bCols[Math.floor(Math.random() * bCols.length)], 2);
+        }
+      }
 
       // Gentle upright stabilizer on chassis (wobbles comically on slippery ice!)
       if (onIce && currentMode === "wheel") {
@@ -2441,10 +2865,41 @@
     }
     if (speechBubble.timer > 0) speechBubble.timer -= dtSec;
 
+    // Check Magic Dragon Egg pickups (100% Kkoryong-original items!)
+    if (raceStarted && !raceFinished) {
+      for (const egg of (courseItems.eggs || [])) {
+        if (egg.taken) continue;
+        const d = Math.hypot(chassis.position.x - egg.x, chassis.position.y - egg.y);
+        if (d < ITEM_CONFIG.pickupDist) {
+          egg.taken = true;
+          sfxEggCrack();
+          spawnParticles(egg.x, egg.y, "#fde047", 24);
+          spawnParticles(egg.x, egg.y, "#f472b6", 16);
+          activateMagicItem();
+        }
+      }
+      // Advance dropped honey trap puddles
+      for (let i = (courseItems.droppedHoneys || []).length - 1; i >= 0; i -= 1) {
+        courseItems.droppedHoneys[i].life -= effDt;
+        if (courseItems.droppedHoneys[i].life <= 0) courseItems.droppedHoneys.splice(i, 1);
+      }
+    }
+
     // Update ALL 3 Rival Dragon Brothers (each keeps its 1 distinct leg mode for the ENTIRE race!)
     if (raceStarted && !raceFinished) {
       let leadRival = rivals[0];
       for (const r of rivals) {
+        if (r.stunSec > 0) r.stunSec = Math.max(0, r.stunSec - effDt);
+        if (r.honeySlowSec > 0) r.honeySlowSec = Math.max(0, r.honeySlowSec - effDt);
+
+        // Check player's dropped honey pot traps!
+        for (const hp of (courseItems.droppedHoneys || [])) {
+          if (Math.abs(r.x - hp.x) < hp.w * 0.5 && r.honeySlowSec <= 0.1) {
+            r.honeySlowSec = ITEM_CONFIG.honey.rivalSlowSec;
+            spawnParticles(r.x, r.y + 12, "#f59e0b", 12);
+          }
+        }
+
         const modeMult = RIVAL_CONFIG.modeSpeedMult[r.mode] || 1.0;
         let obstacleMult = 1.0;
         for (const st of courseItems.stickies) {
@@ -2468,13 +2923,19 @@
             else if (z.type === "stairs") obstacleMult *= r.mode === "legs" ? 1.15 : 0.78;
           }
         }
-        const rivalSpd = course.rivalSpeed * modeMult * obstacleMult * r.paceBias;
+        if (r.honeySlowSec > 0) obstacleMult *= 0.28;
+        const baseSpd = (r.isGhost && r.ghostTime)
+          ? ((course.finishX - 110) / Math.max(8, r.ghostTime))
+          : (course.rivalSpeed * modeMult * r.paceBias);
+        const rivalSpd = r.stunSec > 0 ? 0 : baseSpd * obstacleMult;
         r.x = Math.min(course.finishX + 40, r.x + rivalSpd * effDt);
         if (r.finishTime === null && r.x >= course.finishX) {
           r.finishTime = elapsedSec;
         }
         r.phase += effDt;
-        r.angle += (r.mode === "wheel" ? 7.8 : r.mode === "chaos" ? 6.2 : 4.2) * effDt;
+        if (r.stunSec <= 0) {
+          r.angle += (r.mode === "wheel" ? 7.8 : r.mode === "chaos" ? 6.2 : 4.2) * (r.honeySlowSec > 0 ? 0.28 : 1) * effDt;
+        }
 
         // Mode-distinct motion (ONLY spring bounces, matching player rules!)
         let hopY = 0;
@@ -2804,6 +3265,14 @@
       4: lang === "vi" ? "💦 Hạng 4! Bấm tăng tốc phục thù!" : lang === "ko" ? "💦 4등! 터보로 복수하자!" : "💦 4등! · Hạng 4!",
     };
     document.getElementById("finish-badge").textContent = rankBadges[playerRank] || tr("loseBadge");
+    lastLegTitle = evaluateLegTitle();
+    if (finishLegTitleEl) {
+      finishLegTitleEl.textContent = lang === "vi"
+        ? `🏅 [${lastLegTitle.grade}] ${lastLegTitle.vi}`
+        : lang === "ko"
+          ? `🏅 [${lastLegTitle.grade}급] ${lastLegTitle.ko}`
+          : `🏅 [${lastLegTitle.grade}급] ${lastLegTitle.ko}`;
+    }
     document.getElementById("finish-char-img").src = CHARS[playerCharId].src;
     document.getElementById("finish-time").textContent = `${elapsedSec.toFixed(1)}s`;
     document.getElementById("finish-stars").textContent = String(starsCollected);
@@ -3476,22 +3945,97 @@
       rctx.restore();
     }
 
-    // Draw ALL 3 Rival Dragon Brothers (semi-transparent legs BEHIND, dragon sprite ALWAYS ON TOP!)
+    // Draw 100% Kkoryong-Original Shimmering Magic Dragon Eggs!
+    const nowSecEgg = performance.now() * 0.001;
+    for (const egg of (courseItems.eggs || [])) {
+      if (egg.taken) continue;
+      const ebob = Math.sin(nowSecEgg * 4.5 + egg.phase) * 6;
+      const etilt = Math.sin(nowSecEgg * 3.2 + egg.phase) * 0.14;
+      rctx.save();
+      rctx.translate(egg.x, egg.y + ebob);
+      rctx.rotate(etilt);
+      // Soft rainbow halo
+      const halo = rctx.createRadialGradient(0, 0, 6, 0, 0, 30);
+      halo.addColorStop(0, "rgba(253, 224, 71, 0.72)");
+      halo.addColorStop(0.55, "rgba(244, 114, 182, 0.35)");
+      halo.addColorStop(1, "rgba(56, 189, 248, 0)");
+      rctx.fillStyle = halo;
+      rctx.beginPath();
+      rctx.arc(0, 0, 30, 0, Math.PI * 2);
+      rctx.fill();
+      // Glossy Dragon Egg shell (oval)
+      const eggGrad = rctx.createLinearGradient(-14, -20, 14, 20);
+      eggGrad.addColorStop(0, "#fef08a");
+      eggGrad.addColorStop(0.45, "#fbcfe8");
+      eggGrad.addColorStop(1, "#7dd3fc");
+      rctx.fillStyle = eggGrad;
+      rctx.strokeStyle = "#ffffff";
+      rctx.lineWidth = 3;
+      rctx.beginPath();
+      rctx.ellipse(0, 0, 15, 20, 0, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.stroke();
+      // Cute pastel dragon spots + highlight
+      rctx.fillStyle = "rgba(236, 72, 153, 0.65)";
+      rctx.beginPath(); rctx.arc(-5, -5, 3.6, 0, Math.PI * 2); rctx.fill();
+      rctx.fillStyle = "rgba(14, 165, 233, 0.65)";
+      rctx.beginPath(); rctx.arc(6, 5, 4.2, 0, Math.PI * 2); rctx.fill();
+      rctx.fillStyle = "rgba(250, 204, 21, 0.85)";
+      rctx.beginPath(); rctx.arc(-4, 9, 2.8, 0, Math.PI * 2); rctx.fill();
+      rctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      rctx.beginPath(); rctx.ellipse(-5, -11, 2.5, 4.5, -0.4, 0, Math.PI * 2); rctx.fill();
+      rctx.restore();
+    }
+
+    // Draw player-dropped Honey Pot Trap puddles!
+    for (const hp of (courseItems.droppedHoneys || [])) {
+      rctx.save();
+      rctx.fillStyle = "rgba(245, 158, 11, 0.9)";
+      rctx.strokeStyle = "#b45309";
+      rctx.lineWidth = 2.5;
+      rctx.beginPath();
+      rctx.roundRect(hp.x - hp.w * 0.5, hp.y - 10, hp.w, 14, 7);
+      rctx.fill();
+      rctx.stroke();
+      rctx.font = "14px sans-serif";
+      rctx.textAlign = "center";
+      rctx.fillText("🍯", hp.x, hp.y - 12);
+      rctx.restore();
+    }
+
+    // Draw ALL 3 Rival Dragon Brothers (including Ghost Friend Challenger + Thunder Stun + Honey Slow!)
     if (raceStarted) {
       for (let i = rivals.length - 1; i >= 0; i -= 1) {
         const r = rivals[i];
         rctx.save();
         rctx.globalAlpha = r.alpha;
-        rctx.translate(r.x, r.y);
+        const stunShiver = r.stunSec > 0 ? Math.sin(performance.now() * 0.06) * 4.5 : 0;
+        rctx.translate(r.x + stunShiver, r.y);
         const rModeCfg = MODE_CONFIG[r.mode] || MODE_CONFIG.wheel;
         const rChar = CHARS[r.id];
         const rImg = charImages[r.id];
+        // Golden dashed challenger halo for Ghost Friend!
+        if (r.isGhost) {
+          rctx.save();
+          rctx.strokeStyle = "#f59e0b";
+          rctx.lineWidth = 3;
+          rctx.setLineDash([6, 4]);
+          rctx.beginPath();
+          rctx.arc(0, -6, 36, 0, Math.PI * 2);
+          rctx.stroke();
+          rctx.restore();
+        }
         // Rival legs BEHIND body (semi-transparent so dragon stays clear!)
         rctx.save();
         rctx.globalAlpha = r.alpha * LEG_RENDER_CONFIG.rivalLegAlpha;
         rctx.translate(0, 10);
         rctx.scale(0.68, 0.68);
-        if (r.mode === "wheel") {
+        if (r.isGhost && r.customStrokes && r.customStrokes.length) {
+          const gAng = r.mode === "spring" ? 0 : r.angle;
+          for (const gs of r.customStrokes) {
+            drawLegPolyline(rctx, gs, gAng, "#f59e0b", "#78350f", 9);
+          }
+        } else if (r.mode === "wheel") {
           drawLegPolyline(rctx, PRESETS.wheel, r.angle, rModeCfg.color, "#334155", 9);
         } else if (r.mode === "spring") {
           drawLegPolyline(rctx, PRESETS.zigzag, 0, rModeCfg.color, "#334155", 9);
@@ -3507,10 +4051,37 @@
         if (rImg && rImg.complete) {
           rctx.drawImage(rImg, -26, -34, 52, 52);
         }
-        rctx.fillStyle = rModeCfg.color;
+        // Naughty Thunder Cloud + Jagged Lightning zap over stunned rival!
+        if (r.stunSec > 0) {
+          rctx.save();
+          rctx.fillStyle = "#581c87";
+          rctx.beginPath();
+          rctx.arc(-10, -54, 11, 0, Math.PI * 2);
+          rctx.arc(2, -59, 13, 0, Math.PI * 2);
+          rctx.arc(13, -53, 10, 0, Math.PI * 2);
+          rctx.fill();
+          rctx.strokeStyle = "#fde047";
+          rctx.lineWidth = 3.5;
+          rctx.beginPath();
+          rctx.moveTo(0, -48);
+          rctx.lineTo(-6, -35);
+          rctx.lineTo(4, -33);
+          rctx.lineTo(-2, -18);
+          rctx.stroke();
+          rctx.restore();
+        }
+        if (r.honeySlowSec > 0) {
+          rctx.fillStyle = "rgba(245, 158, 11, 0.85)";
+          rctx.font = "13px sans-serif";
+          rctx.textAlign = "center";
+          rctx.fillText("🍯끈적!", 0, 26);
+        }
+        rctx.fillStyle = r.isGhost ? "#b45309" : rModeCfg.color;
         rctx.font = "900 10px sans-serif";
         rctx.textAlign = "center";
-        const rName = lang === "vi" ? rChar.vi : rChar.ko;
+        const rName = r.isGhost
+          ? (lang === "vi" ? "👻 Bạn" : "👻 친구 도전장")
+          : (lang === "vi" ? rChar.vi : rChar.ko);
         rctx.fillText(`${rModeCfg.icon} ${rName}`, 0, -37);
         rctx.restore();
       }
@@ -3584,6 +4155,29 @@
       : 0;
     rctx.translate(chassis.position.x + shiverX, chassis.position.y);
     rctx.rotate(chassis.angle + shiverTilt);
+    // Jumbo Donut Giant Mode (1.62x scale + pulsing golden aura!) or Rainbow Rocket bubble glow!
+    if (activeItemType === "jumbo" && activeItemSec > 0) {
+      const pulse = 1 + Math.sin(performance.now() * 0.02) * 0.06;
+      const gAura = rctx.createRadialGradient(0, -14, 10, 0, -14, 54);
+      gAura.addColorStop(0, "rgba(250, 204, 21, 0.55)");
+      gAura.addColorStop(0.65, "rgba(236, 72, 153, 0.28)");
+      gAura.addColorStop(1, "rgba(236, 72, 153, 0)");
+      rctx.fillStyle = gAura;
+      rctx.beginPath();
+      rctx.arc(0, -14, 54, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.scale(ITEM_CONFIG.jumbo.scale * pulse, ITEM_CONFIG.jumbo.scale * pulse);
+    } else if (activeItemType === "rocket" && activeItemSec > 0) {
+      rctx.save();
+      rctx.strokeStyle = "rgba(56, 189, 248, 0.78)";
+      rctx.fillStyle = "rgba(224, 242, 254, 0.35)";
+      rctx.lineWidth = 3;
+      rctx.beginPath();
+      rctx.arc(0, -12, 42, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.stroke();
+      rctx.restore();
+    }
     if (currentMode === "spring" && springSquash > 0.01) {
       rctx.scale(1 + springSquash * 0.4, 1 - springSquash * 0.4);
     }
@@ -3954,6 +4548,39 @@
   document.getElementById("btn-retry").addEventListener("click", () => initCourse(courseIdx));
   document.getElementById("btn-next-course").addEventListener("click", () => initCourse((courseIdx + 1) % COURSES.length));
 
+  if (btnShareGhost) {
+    btnShareGhost.addEventListener("click", async () => {
+      const link = encodeGhostChallenge();
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(link);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = link;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        showShareToast(lang === "vi"
+          ? "🔥 Đã copy link thách đấu! Gửi Zalo/FB cho bạn bè!"
+          : "🔥 도전장 링크 복사 완료! 카톡/Zalo에 붙여넣어 보내세요!");
+      } catch (_) {
+        showShareToast(link);
+      }
+    });
+  }
+  if (btnSaveCard) {
+    btnSaveCard.addEventListener("click", () => downloadBragCard());
+  }
+  if (btnClearGhost) {
+    btnClearGhost.addEventListener("click", () => {
+      activeGhost = null;
+      updateGhostBanner();
+      initCourse(courseIdx);
+    });
+  }
+
   // ===== MAIN LOOP =====
   let lastTs = 0;
   function loop(ts) {
@@ -3973,6 +4600,7 @@
     climb: CLIMB_CONFIG,
     legRender: LEG_RENDER_CONFIG,
     camera: CAMERA_CONFIG,
+    items: ITEM_CONFIG,
     strain: STRAIN_CONFIG,
     obstacles: OBSTACLE_CONFIG,
     courses: COURSE_DATA,
@@ -4048,6 +4676,14 @@
         finalSpurtActive,
         activeHazard,
         climbAssistCount,
+        activeItemType,
+        activeItemSec: Number(activeItemSec.toFixed(2)),
+        itemsCollected,
+        itemHistory: itemHistory.slice(),
+        eggCount: (courseItems.eggs || []).length,
+        droppedHoneyCount: (courseItems.droppedHoneys || []).length,
+        hasGhost: Boolean(activeGhost),
+        lastLegTitle,
         stageSize: {
           w: stageW,
           h: stageH,
@@ -4097,8 +4733,25 @@
       renderRace();
     },
     restart: () => initCourse(courseIdx),
+    triggerItem: (type) => activateMagicItem(type || null),
+    encodeGhostChallenge,
+    decodeGhostChallenge,
+    renderBragCardDataUrl,
   };
 
-  initCourse(0);
+  // Load incoming Friend Ghost Challenge (?ghost=...&c=...) if present!
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const ghostParam = params.get("ghost");
+    const cParam = params.get("c");
+    if (ghostParam) {
+      activeGhost = decodeGhostChallenge(ghostParam);
+      if (activeGhost) courseIdx = activeGhost.c;
+    } else if (cParam !== null && !Number.isNaN(Number(cParam))) {
+      courseIdx = Math.max(0, Math.min(COURSES.length - 1, Number(cParam)));
+    }
+  } catch (_) {}
+
+  initCourse(courseIdx);
   requestAnimationFrame(loop);
 })();

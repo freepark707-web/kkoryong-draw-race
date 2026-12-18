@@ -1184,3 +1184,111 @@ html, body {
     box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.28), 0 6px 18px rgba(14, 165, 233, 0.52);
   }
 }
+
+/* ===== V16 VIRAL ENGINE: MAGIC DRAGON EGG ITEM BANNER + GHOST CHALLENGE + BRAG CARD ===== */
+.ghost-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #fef08a 0%, #fbcfe8 55%, #ddd6fe 100%);
+  border: 2px solid #ec4899;
+  color: #831843;
+  font-size: 11.5px;
+  font-weight: 900;
+  box-shadow: 0 4px 14px rgba(236, 72, 153, 0.22);
+}
+
+.ghost-clear-btn {
+  border: 0;
+  background: rgba(255, 255, 255, 0.8);
+  color: #831843;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.item-banner {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 2.5px solid #ffffff;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+  animation: mode-pop 0.28s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+}
+
+.leg-title-pill {
+  display: inline-block;
+  margin: 0 auto 7px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ede9fe, #fce7f3);
+  border: 1.5px solid #c084fc;
+  color: #6b21a8;
+  font-size: 11.5px;
+  font-weight: 900;
+}
+
+.finish-share-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 6px 0 6px;
+}
+
+.btn-viral-ghost,
+.btn-viral-card {
+  border: 0;
+  border-radius: 12px;
+  padding: 8px 8px;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #ffffff;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.btn-viral-ghost {
+  background: linear-gradient(135deg, #f97316, #ec4899);
+  box-shadow: 0 4px 12px rgba(236, 72, 153, 0.32);
+}
+
+.btn-viral-card {
+  background: linear-gradient(135deg, #8b5cf6, #0ea5e9);
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+}
+
+.btn-viral-ghost:active,
+.btn-viral-card:active {
+  transform: scale(0.97);
+}
+
+.share-toast {
+  margin: 0 0 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  color: #166534;
+  font-size: 11px;
+  font-weight: 800;
+}
