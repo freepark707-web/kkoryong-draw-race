@@ -45,7 +45,7 @@
       goLockedLbl: "달리는 중 · Đang đua!",
       goSwapLbl: "변신! · Đổi chân!",
       presetLbl: "원터치 모양 · Mẫu nhanh",
-      pWheel: "바퀴", pHook: "갈고리", pZig: "번개",
+      pWheel: "바퀴", pHook: "긴다리", pSpider: "6발", pZig: "스프링",
       charLbl: "캐릭터 · Nhân vật",
       restartLbl: "처음부터 · Chơi lại",
       winBadge: "🏆 1등 대우승!! · VÔ ĐỊCH!!",
@@ -75,7 +75,7 @@
       goLockedLbl: "달리는 중!",
       goSwapLbl: "변신!",
       presetLbl: "원터치 모양",
-      pWheel: "바퀴", pHook: "갈고리", pZig: "번개",
+      pWheel: "바퀴", pHook: "긴다리", pSpider: "6발", pZig: "스프링",
       charLbl: "꼬룡이 친구들",
       restartLbl: "처음부터",
       winBadge: "🏆 1등 대우승!!",
@@ -105,7 +105,7 @@
       goLockedLbl: "Đang đua!",
       goSwapLbl: "Đổi chân!",
       presetLbl: "Mẫu vẽ nhanh",
-      pWheel: "Bánh xe", pHook: "Móc leo", pZig: "Tia chớp",
+      pWheel: "Bánh xe", pHook: "Chân dài", pSpider: "6 chân", pZig: "Lò xo",
       charLbl: "Nhân vật",
       restartLbl: "Chơi lại",
       winBadge: "🏆 VÔ ĐỊCH!!",
@@ -119,14 +119,12 @@
   };
   const tr = (k) => (I18N[lang] && I18N[lang][k]) || I18N.both[k] || k;
 
-  // ===== AUDIO ENGINE (Web Audio SFX + Authentic KO & Google Northern Hanoi VI MP3s) =====
+  // ===== AUDIO ENGINE (Pure Web Audio Arcade SFX Only — No Voiceover/Dubbing) =====
   let soundOn = true;
   try {
     if (localStorage.getItem("kkoryong-draw-sound") === "0") soundOn = false;
   } catch (_) {}
   let audioCtx = null;
-  let activeVoice = null;
-  let voiceTimer = 0;
 
   function ensureCtx() {
     if (!audioCtx) {
@@ -290,31 +288,16 @@
   function sfxWind() {
     tone(260, 0.22, "sine", 0.06, 0, 175);
   }
-
-  function speakVoice(key) {
-    if (!soundOn) return;
-    window.clearTimeout(voiceTimer);
-    if (activeVoice) {
-      try { activeVoice.pause(); activeVoice.currentTime = 0; } catch (_) {}
-      activeVoice = null;
-    }
-    const queue = lang === "ko"
-      ? [`assets/audio/ko_${key}.mp3`]
-      : lang === "vi"
-        ? [`assets/audio/vi_${key}.mp3`]
-        : [`assets/audio/ko_${key}.mp3`, `assets/audio/vi_${key}.mp3`];
-    let i = 0;
-    const next = () => {
-      if (!soundOn || i >= queue.length) return;
-      const a = new Audio(queue[i++]);
-      a.volume = 0.88;
-      activeVoice = a;
-      a.onended = () => {
-        if (activeVoice === a && i < queue.length) voiceTimer = window.setTimeout(next, 90);
-      };
-      a.play().catch(() => {});
-    };
-    next();
+  function sfxRaceStart() {
+    // Crisp arcade start signal ("삐-삐-삐잉!") — pure SFX, zero voiceover!
+    tone(523.25, 0.08, "triangle", 0.13, 0.00);
+    tone(659.25, 0.08, "triangle", 0.13, 0.08);
+    tone(1046.5, 0.20, "sine", 0.16, 0.16, 1174.66);
+  }
+  function sfxSplash() {
+    // Crisp bubbly water paddle splash!
+    tone(320, 0.09, "sine", 0.09, 0.00, 560);
+    tone(480, 0.10, "triangle", 0.07, 0.04, 240);
   }
 
   // ===== MOVEMENT MODE CONFIG (Relaxed comedic pace — watch every obstacle reaction clearly!) =====
@@ -402,33 +385,121 @@
     legsShape: [
       { x: -24, y: 30 }, { x: -10, y: 0 }, { x: 10, y: 0 }, { x: 24, y: 30 },
     ],
+    // 🔥 V19 Tight Pack-Racing Rubber-Banding: keeps 1~2 AI rivals thrillingly close in view (Ghost unaffected!)
+    packRacing: {
+      enabled: true,
+      catchUpGapPx: 190,     // Rivals >190px behind smoothly accelerate to stay visible & pressure player
+      maxCatchUpMult: 1.52,
+      easeAheadGapPx: 210,   // Rivals >210px ahead smoothly ease slightly so player can catch & overtake them
+      minEaseMult: 0.72,
+      disableFinalPct: 0.90, // Pure fair sprint in the final 10% to finish line
+    },
   };
 
-  // Explicit mapping for the 3 template buttons
+  // Explicit mapping for the 4 quick-template buttons
   const PRESET_MODE_MAP = {
     wheel: "wheel",
     hook: "legs",
+    spider: "legs",
+    zigzag: "spring",
+  };
+  const PRESET_SHAPE_MAP = {
+    wheel: "wheel",
+    hook: "longleg",
+    spider: "spider",
     zigzag: "spring",
   };
 
-  // ===== PRESET LEG SHAPES (Normalized around (0,0), radius ~48) =====
+  // ===== PRESET LEG SHAPES (Wheel, 180° Twin Long-Leg Hook, 6-Leg Spider Starburst, Spring Zigzag) =====
   const PRESETS = {
     wheel: (() => {
       const pts = [];
-      for (let i = 0; i <= 12; i += 1) {
-        const a = (Math.PI * 2 * i) / 12;
+      for (let i = 0; i <= 14; i += 1) {
+        const a = (Math.PI * 2 * i) / 14;
         pts.push({ x: Math.cos(a) * 44, y: Math.sin(a) * 44 });
       }
       return pts;
     })(),
     hook: [
-      { x: 0, y: 0 }, { x: 16, y: 12 }, { x: 34, y: 24 },
-      { x: 52, y: 28 }, { x: 58, y: 10 }, { x: 52, y: -12 },
+      { x: 0, y: 0 }, { x: 4, y: 18 }, { x: 6, y: 38 },
+      { x: 20, y: 48 }, { x: 28, y: 42 },
     ],
+    // 6-Leg Spider / Gear (3 crossing radial spokes = 6 crisp alternating feet!)
+    spider: (() => {
+      const r = 44;
+      return [0, 60, 120].map((deg) => {
+        const rad = (deg * Math.PI) / 180;
+        return [
+          { x: -Math.cos(rad) * r, y: -Math.sin(rad) * r },
+          { x: 0, y: 0 },
+          { x: Math.cos(rad) * r, y: Math.sin(rad) * r },
+        ];
+      });
+    })(),
     zigzag: [
       { x: -16, y: -44 }, { x: 20, y: -22 }, { x: -20, y: 0 },
       { x: 20, y: 22 }, { x: -16, y: 44 },
     ],
+  };
+
+  // ===== ⑦ V20 PURE 180° DUAL-MOTOR RIGID-BODY PHYSICS CONFIG (Draw Climber Authentic Core!) =====
+  const PURE_MOTOR_CONFIG = {
+    motorGain: 0.34,          // Soft proportional torque convergence (prevents Matter.js floor-jam explosions!)
+    maxAngularAccel: 0.048,   // Smooth max angular acceleration per frame
+    twinPhaseGain: 0.09,      // Keeps Leg B smoothly 180° opposite Leg A after bumps
+    // Base target angular speed (rad/frame) per shape geometry
+    omega: {
+      wheel: 0.094,           // Smooth steady roll
+      triangle: 0.090,        // Rhythmic 3-beat clunky thump!
+      square: 0.092,          // Sturdy 4-beat blocky clack!
+      spider: 0.112,          // Rapid 6-leg patter-patter crawl!
+      longleg: 0.096,         // Proud 180° alternating long strides!
+      hook: 0.098,            // 180° alternating hook climbing!
+      chaos: 0.090,           // Wild tumbling doodle
+    },
+    // Rotational-to-linear traction efficiency per shape geometry
+    flatGrip: {
+      wheel: 0.78,            // Highest flat efficiency (no bouncing energy loss)
+      triangle: 0.56,         // Energy lost to 3-corner bouncing (funnier & slower on flat)
+      square: 0.62,           // Moderate 4-corner clack
+      spider: 0.74,           // Continuous 6-tip contact (zero dead zone!)
+      longleg: 0.70,          // Big 180° alternating stride
+      hook: 0.68,
+      chaos: 0.60,
+    },
+    // Uphill speed caps per shape geometry (cozy kids watchability!)
+    uphillMaxVx: {
+      longleg: 2.15,          // Fastest uphill climber (~110-122 px/s)
+      hook: 2.10,             // Great stair/slope climber (~106-118 px/s)
+      spider: 1.98,           // Steady 6-leg all-terrain climber (~100-112 px/s)
+      square: 1.80,           // Corner-biting blocky climb (~82-92 px/s)
+      triangle: 1.66,         // Clunky 3-beat climb (~72-84 px/s)
+      chaos: 1.48,
+      wheel: 1.38,            // Smooth wheel rolls steadily (~62-70 px/s), slower than legs/spider
+    },
+    // Downhill speed caps per shape geometry
+    downhillMaxVx: {
+      wheel: 2.75,            // Fastest silky downhill roll (~165-175 px/s)
+      spider: 2.15,           // Brisk steady 6-leg descent (~125 px/s)
+      square: 1.95,           // Tumbling downhill (~112 px/s)
+      triangle: 1.88,         // Bouncy 3-beat downhill (~108 px/s)
+      chaos: 1.85,
+      longleg: 1.48,          // Careful 180° downhill strides (~88 px/s)
+      hook: 1.45,
+    },
+    maxFlatVx: 2.25,          // Cozy flat-ground speed cap (prevents start-line bursts)
+    maxAntiTeleportVx: 3.4,   // Hard anti-teleport safety net for non-item rotating motion
+  };
+
+  const SHAPE_LABELS = {
+    wheel:    { icon: "⭕", color: "#0ea5e9", both: "⭕ 동그라미 바퀴! · Bánh xe tròn!", ko: "⭕ 동그라미 바퀴!", vi: "⭕ Bánh xe tròn!" },
+    triangle: { icon: "△",  color: "#f59e0b", both: "△ 삼각 바퀴! · Tam giác lăn!",   ko: "△ 쿵쿵 삼각 바퀴!", vi: "△ Tam giác lăn!" },
+    square:   { icon: "□",  color: "#ec4899", both: "□ 네모 바퀴! · Hình vuông!",     ko: "□ 탁탁 네모 바퀴!", vi: "□ Bánh xe vuông!" },
+    spider:   { icon: "🕷️", color: "#10b981", both: "🕷️ 6발 거미! · Nhện 6 chân!",   ko: "🕷️ 타다닥 6발 거미!", vi: "🕷️ Nhện 6 chân!" },
+    longleg:  { icon: "🦵", color: "#10b981", both: "🦵 긴 다리! (180° 교대 보행!)",  ko: "🦵 180° 긴 다리 걷기!", vi: "🦵 Chân dài bước đôi!" },
+    hook:     { icon: "🪝", color: "#10b981", both: "🪝 갈고리 다리! · Chân móc!",    ko: "🪝 180° 갈고리 등반!", vi: "🪝 Chân móc leo dốc!" },
+    spring:   { icon: "🌀", color: "#8b5cf6", both: "🌀 스프링 점프! · Nhảy lò xo!",  ko: "🌀 스프링 점프!", vi: "🌀 Nhảy lò xo!" },
+    chaos:    { icon: "💥", color: "#f97316", both: "💥 카오스 도형! · Siêu dị!",     ko: "💥 카오스 도형!", vi: "💥 Hình siêu dị!" },
   };
 
   // ===== ① LEG ZONE & SIZE-INDEPENDENT CLIMB / VISIBILITY CONFIG =====
@@ -554,25 +625,133 @@
     moving: { ko: "움직이는블록", vi: "Khối chạy", fill: "#a78bfa", stroke: "#6d28d9", friction: 0.98 },
   };
 
-  // Declarative course definitions (Long cozy comedic races ~35-50s + escalating obstacles!)
+  // ===== ⑤ LEVEL SEGMENT & CHASE STORM CLOUD CONFIG (Course 1: Cozy Kids Pace! Uphill -> Gap -> Downhill!) =====
+  const SEGMENT_CONFIG = {
+    uphill: {
+      ko: "⛰️ 1/3 오르막 · 긴 다리 유리!",
+      vi: "⛰️ 1/3 Lên dốc · Chân dài lợi thế!",
+      recommendedMode: "legs",
+      legsBaseMult: 1.0,          // Cozy kids climb speed (never rockets!)
+      longLegRadiusPx: 36,        // Long legs (radius >= 36px) get gentle climb edge
+      longLegBonusMult: 1.22,     // Long legs ~115-125 px/s vs short legs ~95 px/s
+      maxLegUphillVx: 2.15,       // Strict cozy cap for long legs uphill (~110-120 px/s — silky upright stride, zero teleport!)
+      maxShortLegUphillVx: 1.75,  // Strict cozy cap for short legs uphill (~88-98 px/s)
+      wheelPenaltyMult: 0.68,     // Wheels still roll uphill steadily (~55-68 px/s), slower than long legs so player wants to swap!
+      maxWheelUphillVx: 1.38,     // Steady uphill roll cap for wheels
+      minWheelUphillVx: 0.92,     // Guarantees circle ALWAYS rolls up the slope (never stalls!)
+      springPenaltyMult: 0.76,    // Springs bounce slowly uphill
+      chaosPenaltyMult: 0.68,
+      slopeGravityDrag: 0.0005,   // Gentle slope drag so wheels roll slowly rather than stopping
+    },
+    gap: {
+      ko: "🕳️ 2/3 절벽 틈 · 스프링 점프!",
+      vi: "🕳️ 2/3 Vực thẳm · Nhảy lò xo!",
+      recommendedMode: "spring",
+      springJumpBoostX: 6.2,      // Smooth high parabolic arc that reliably clears the 165px cliff chasm
+      springJumpBoostY: -12.2,
+      fallKnockbackPx: 140,       // Kid-safe: falling into cliff pushes back to takeoff ledge (NO game over!)
+      fallSlowSec: 1.0,           // Brief dizzy slow before retrying
+      fallResetLiftY: 74,
+      cliffDropThresholdPx: 64,   // Depth below cliff lip that triggers gap fall recovery
+    },
+    downhill: {
+      ko: "🎢 3/3 내리막 · 바퀴 초고속!",
+      vi: "🎢 3/3 Xuống dốc · Bánh xe siêu nhanh!",
+      recommendedMode: "wheel",
+      wheelAccelMult: 1.25,       // Fun cozy wheel momentum downhill (~155-170 px/s, watchable for kids!)
+      wheelMaxSpeedBonus: 0.65,   // Gentle extra downhill speed (NO bullet-train rocket!)
+      maxWheelDownhillVx: 2.75,   // Strict cozy max speed for wheel downhill (~165 px/s)
+      maxLegsDownhillVx: 1.42,    // Careful cozy footsteps for legs downhill (~85 px/s)
+      maxOtherDownhillVx: 1.85,   // Spring/Chaos cozy downhill cap (~110 px/s)
+      legsDownhillMult: 0.78,
+      springDownhillMult: 0.85,
+      chaosDownhillMult: 1.0,
+      gravityAssistForce: 0.0014, // Smooth downhill gravity boost without runaway speed
+    },
+  };
+
+  const CHASE_CLOUD_CONFIG = {
+    enabledOnSegmented: true,    // Active on segmented courses (Course 1 rainbow)
+    startOffsetX: 270,           // Starts behind player at start line
+    graceSec: 4.5,               // Initial grace seconds before cloud starts chasing
+    lingerTriggerSec: 4.0,       // Lingering >= X sec in one segment makes cloud surge!
+    baseSpeedPxSec: 42,          // Calm kid-watchable background pursuit speed
+    lingerSurgeSpeedPxSec: 104,  // Outpaces wheel uphill (~66 px/s) to create swap tension, while Long Legs (~111 px/s) escape!
+    maxBehindPx: 320,            // Keeps cloud visible near left side of stage for tension
+    catchDistancePx: 42,         // Distance at which cloud boops player
+    pushBackPx: 70,              // Gentle kid-safe knockback (NEVER game over!)
+    slowSec: 1.6,                // Temporary slow duration when caught
+    slowSpeedMult: 0.52,         // Speed multiplier during slow-down
+    retreatAfterHitPx: 220,      // Cloud backs off after booping so player isn't loop-trapped
+    hitCooldownSec: 2.4,         // Brief recovery immunity after hit
+  };
+
+  // ===== ⑥ HIGH-IMPACT RACE DISPLAY & TENSION HUD CONFIG (All 4 Upgrades Exposed!) =====
+  const HUD_IMPACT_CONFIG = {
+    // ① Left/Right Edge Proximity Radar (Chasing Rival + Chase Cloud + Ahead Rival Target)
+    rivalBehindAlertPx: 420,     // Show left-edge alert when chasing rival is within 420px behind
+    rivalBehindDangerPx: 145,    // Red pulsing danger + jitter when rival is within 145px behind!
+    rivalAheadTargetPx: 540,     // Show right-edge target when rival ahead is within 540px
+    cloudAlertPx: 270,           // Show left-edge storm cloud warning when cloud is within 270px!
+    // ② Live Elevation + Storm Cloud Race Radar Bar (drawn inside top of race stage)
+    radarEnabled: true,
+    radarHeightFull: 38,
+    radarHeightCompact: 28,
+    // ③ Overtake / Overtaken 1s Comic Cut-In + Big Rank Pop
+    overtakeCutinSec: 1.05,
+    overtakeShakeSec: 0.24,
+    // ④ Segment / Cliff Telegraph Warning + Swap Button Urgency + Manga Speed Lines
+    cliffTelegraphStartPx: 420,  // Warn player 420px before cliff lip if not in Spring mode!
+    cliffTelegraphEndPx: 25,
+    uphillCloudTelegraphPx: 230, // Warn to swap to Long Legs on uphill when cloud approaches
+    speedLineMinVx: 2.35,        // Trigger comic speed lines during downhill wheel / turbo / rocket
+  };
+
+  // Declarative course definitions (Course 1 uses 3-segment real-elevation data; Courses 2 & 3 untouched!)
   const COURSE_DATA = [
     {
       id: "rainbow",
-      finishX: 5200,
-      floorY: 320,
+      finishX: 3900,
+      floorY: 340,
       skyTop: "#7dd3fc",
       skyBot: "#fef9c3",
       groundTop: "#34d399",
       groundBody: "#059669",
       rivalSpeed: 90,
-      obstacles: [
-        { type: "step",   x: 920,  w: 68,  h: CLIMB_CONFIG.stepHeightPx, steps: 2 },
-        { type: "ice",    x: 1840, w: 360, h: 14 },
-        { type: "slope",  x: 2740, w: 340, rise: 78, flatAfter: 260 },
-        { type: "bounce", x: 3960, w: 88,  h: 18 },
+      startFlatLength: 380,
+      segments: [
+        {
+          id: "seg-uphill",
+          type: "uphill",
+          length: 1180,     // x: 380 -> 1560
+          height: 220,      // Real elevation rise: y 340 -> 120!
+          difficulty: 1.0,
+          labelKo: "⛰️ 오르막 (긴 다리!)",
+          labelVi: "⛰️ Lên dốc (Chân dài!)",
+        },
+        {
+          id: "seg-gap",
+          type: "gap",
+          length: 920,      // x: 1560 -> 2480 (approach deck + open cliff chasm + landing deck)
+          gapWidth: 165,    // True open cliff gap (spring clears; others fall & knockback!)
+          height: 150,      // Canyon drop depth below cliff lip
+          difficulty: 1.0,
+          labelKo: "🕳️ 절벽 틈 (스프링!)",
+          labelVi: "🕳️ Vực thẳm (Lò xo!)",
+        },
+        {
+          id: "seg-downhill",
+          type: "downhill",
+          length: 1220,     // x: 2480 -> 3700
+          height: 240,      // Real elevation drop: y 120 -> 360!
+          difficulty: 1.0,
+          labelKo: "🎢 내리막 (바퀴 질주!)",
+          labelVi: "🎢 Xuống dốc (Bánh xe!)",
+        },
       ],
-      stars: [[480, 255], [960, 210], [1840, 255], [2900, 190], [3220, 170], [3980, 125], [4680, 245]],
-      eggs: [[720, 266], [1560, 266], [2540, 266], [3620, 212], [4420, 266]],
+      obstacles: [],
+      stars: [[560, 265], [960, 195], [1360, 120], [1980, 38], [2780, 130], [3180, 210], [3560, 285]],
+      eggs: [[1260, 125], [2590, 96], [3440, 240]],
     },
     {
       id: "donut",
@@ -626,32 +805,179 @@
 
   function buildCourseFromData(course, world, items) {
     const baseY = course.floorY || 320;
-    const obsList = (course.obstacles || []).slice().sort((a, b) => a.x - b.x);
     let cursorX = -160;
     let curY = baseY;
 
-    // Build ground terrain segments & place each config-defined obstacle cleanly
-    for (const ob of obsList) {
+    // ① Segmented Real-Elevation Builder (Course 1: Scribble-Rider 5-Biome Sky Track!)
+    if (course.segments && course.segments.length) {
+      const startEnd = course.startFlatLength || 360;
+      addSlope(world, cursorX, curY, startEnd, curY, "asphalt");
+      items.biomeGates.push({ x: 145, y: curY, theme: "start", color: "#0ea5e9", labelKo: "🏁 출발!", labelVi: "🏁 XUẤT PHÁT!" });
+      cursorX = startEnd;
+
+      course.segments.forEach((seg, idx) => {
+        const segStartX = cursorX;
+        const segLen = Math.max(240, seg.length || 900);
+        const segEndX = segStartX + segLen;
+        const diff = seg.difficulty || 1.0;
+
+        if (seg.type === "uphill") {
+          const rise = Math.max(40, (seg.height || 180) * diff);
+          const endY = curY - rise;
+          items.biomeGates.push({ x: segStartX + 16, y: curY, theme: "uphill", color: "#f59e0b", labelKo: "🪜 오르막!", labelVi: "🪜 LEO DỐC!" });
+          // Build smooth multi-piece rising slope (subdivided for extra crisp Matter.js contact!)
+          const steps = 4;
+          for (let k = 0; k < steps; k += 1) {
+            const x1 = segStartX + (segLen * k) / steps;
+            const x2 = segStartX + (segLen * (k + 1)) / steps;
+            const y1 = curY + (endY - curY) * (k / steps);
+            const y2 = curY + (endY - curY) * ((k + 1) / steps);
+            addSlope(world, x1, y1, x2, y2, "uphill");
+          }
+          items.segments.push({
+            id: seg.id || `seg-${idx}`,
+            index: idx,
+            type: "uphill",
+            x1: segStartX,
+            x2: segEndX,
+            startY: curY,
+            endY,
+            height: rise,
+            difficulty: diff,
+            labelKo: seg.labelKo || "⛰️ 오르막",
+            labelVi: seg.labelVi || "⛰️ Lên dốc",
+          });
+          curY = endY;
+          cursorX = segEndX;
+        } else if (seg.type === "gap") {
+          const gapW = Math.max(95, (seg.gapWidth || 160) * diff);
+          const dropDepth = Math.max(90, seg.height || 150);
+          const approachLen = Math.max(180, Math.round((segLen - gapW) * 0.42));
+          const gapLeft = segStartX + approachLen;
+          const gapRight = gapLeft + gapW;
+          items.biomeGates.push({ x: segStartX + 35, y: curY, theme: "cliff", color: "#8b5cf6", labelKo: "⚡ 절벽 점프!", labelVi: "⚡ NHẢY VỰC!" });
+          // Approach takeoff ledge
+          addSlope(world, segStartX, curY, gapLeft, curY, "cliff");
+          // True open cliff chasm (NO bridge across! Only deep safety cloud floor below)
+          const pitY = curY + dropDepth + 45;
+          addSlope(world, gapLeft - 10, pitY, gapRight + 10, pitY, "cliff", true);
+          // Landing deck + Shimmering Scribble-Rider Swimming Water Pool right after cliff!
+          const waterStart = Math.min(segEndX - 90, gapRight + 55);
+          const waterEnd = Math.max(waterStart + 240, segEndX - 30);
+          if (waterEnd < segEndX - 10 && waterEnd - waterStart >= 200) {
+            addSlope(world, gapRight, curY, waterStart, curY, "asphalt");
+            addSlope(world, waterStart, curY, waterEnd, curY, "water");
+            addSlope(world, waterEnd, curY, segEndX, curY, "asphalt");
+            items.waters.push({ x1: waterStart, x2: waterEnd, y: curY });
+            items.biomeGates.push({ x: waterStart + 6, y: curY, theme: "water", color: "#06b6d4", labelKo: "🌊 물길 수영!", labelVi: "🌊 BƠI QUA SÔNG!" });
+          } else {
+            addSlope(world, gapRight, curY, segEndX, curY, "asphalt");
+          }
+
+          const cliffObj = {
+            left: gapLeft,
+            right: gapRight,
+            lipY: curY,
+            pitY,
+            width: gapW,
+            depth: dropDepth,
+            difficulty: diff,
+            cooldown: 0,
+            springBoostCooldown: 0,
+          };
+          items.cliffGaps.push(cliffObj);
+          staticVisuals.push({ type: "cliffGap", left: gapLeft, right: gapRight, lipY: curY, depth: dropDepth });
+          items.segments.push({
+            id: seg.id || `seg-${idx}`,
+            index: idx,
+            type: "gap",
+            x1: segStartX,
+            x2: segEndX,
+            startY: curY,
+            endY: curY,
+            gapLeft,
+            gapRight,
+            gapWidth: gapW,
+            height: dropDepth,
+            difficulty: diff,
+            labelKo: seg.labelKo || "🕳️ 절벽 틈",
+            labelVi: seg.labelVi || "🕳️ Vực thẳm",
+          });
+          cursorX = segEndX;
+        } else if (seg.type === "downhill") {
+          const drop = Math.max(40, (seg.height || 200) * diff);
+          const endY = curY + drop;
+          items.biomeGates.push({ x: segStartX + 10, y: curY, theme: "downhill", color: "#0ea5e9", labelKo: "🎢 부스트 내리막!", labelVi: "🎢 XUỐNG DỐC!" });
+          const steps = 4;
+          for (let k = 0; k < steps; k += 1) {
+            const x1 = segStartX + (segLen * k) / steps;
+            const x2 = segStartX + (segLen * (k + 1)) / steps;
+            const y1 = curY + (endY - curY) * (k / steps);
+            const y2 = curY + (endY - curY) * ((k + 1) / steps);
+            addSlope(world, x1, y1, x2, y2, "downhill");
+          }
+          items.segments.push({
+            id: seg.id || `seg-${idx}`,
+            index: idx,
+            type: "downhill",
+            x1: segStartX,
+            x2: segEndX,
+            startY: curY,
+            endY,
+            height: drop,
+            difficulty: diff,
+            labelKo: seg.labelKo || "🎢 내리막",
+            labelVi: seg.labelVi || "🎢 Xuống dốc",
+          });
+          curY = endY;
+          cursorX = segEndX;
+        } else {
+          addSlope(world, segStartX, curY, segEndX, curY, "asphalt");
+          items.segments.push({
+            id: seg.id || `seg-${idx}`,
+            index: idx,
+            type: "flat",
+            x1: segStartX,
+            x2: segEndX,
+            startY: curY,
+            endY: curY,
+            height: 0,
+            difficulty: diff,
+            labelKo: seg.labelKo || "🏁 평지",
+            labelVi: seg.labelVi || "🏁 Đường bằng",
+          });
+          cursorX = segEndX;
+        }
+      });
+
+      // Final runway past finish line at final elevation
+      addSlope(world, cursorX, curY, Math.max(course.finishX + 360, cursorX + 360), curY, "asphalt");
+    } else {
+      const courseTheme = course.id === "donut" ? "donut" : course.id === "legend" ? "legend" : "asphalt";
+      items.biomeGates.push({ x: 145, y: curY, theme: "start", color: course.groundTop || "#ec4899", labelKo: "🏁 출발!", labelVi: "🏁 XUẤT PHÁT!" });
+      const obsList = (course.obstacles || []).slice().sort((a, b) => a.x - b.x);
+      // Build ground terrain segments & place each config-defined obstacle cleanly
+      for (const ob of obsList) {
       if (ob.type === "slope") {
         const startX = ob.x - ob.w / 2;
-        if (startX > cursorX) addSlope(world, cursorX, curY, startX, curY);
+        if (startX > cursorX) addSlope(world, cursorX, curY, startX, curY, courseTheme);
         const endY = curY - (ob.rise || 70);
-        addSlope(world, startX, curY, startX + ob.w, endY);
+        addSlope(world, startX, curY, startX + ob.w, endY, courseTheme);
         const flatW = ob.flatAfter || 220;
-        addSlope(world, startX + ob.w, endY, startX + ob.w + flatW, endY);
+        addSlope(world, startX + ob.w, endY, startX + ob.w + flatW, endY, courseTheme);
         // Gentle downhill back to baseY
-        addSlope(world, startX + ob.w + flatW, endY, startX + ob.w + flatW + 220, baseY);
+        addSlope(world, startX + ob.w + flatW, endY, startX + ob.w + flatW + 220, baseY, courseTheme);
         cursorX = startX + ob.w + flatW + 220;
         curY = baseY;
       } else if (ob.type === "gap") {
         const leftEdge = ob.x - ob.w / 2;
         const rightEdge = ob.x + ob.w / 2;
-        if (leftEdge > cursorX) addSlope(world, cursorX, curY, leftEdge, curY);
+        if (leftEdge > cursorX) addSlope(world, cursorX, curY, leftEdge, curY, courseTheme);
         const pitY = curY + (ob.depth || 74);
         // Gentle shallow walls + soft jelly cushion at bottom (kid-friendly, never fatal!)
-        addSlope(world, leftEdge, curY, leftEdge + 26, pitY);
-        addSlope(world, leftEdge + 26, pitY, rightEdge - 26, pitY);
-        addSlope(world, rightEdge - 26, pitY, rightEdge, curY);
+        addSlope(world, leftEdge, curY, leftEdge + 26, pitY, courseTheme);
+        addSlope(world, leftEdge + 26, pitY, rightEdge - 26, pitY, courseTheme);
+        addSlope(world, rightEdge - 26, pitY, rightEdge, curY, courseTheme);
         items.gaps.push({ x: ob.x, y: pitY - 8, w: ob.w - 40, h: 16, cooldown: 0 });
         staticVisuals.push({ type: "gapCushion", x: ob.x, y: pitY - 8, w: ob.w - 40, h: 16 });
         cursorX = rightEdge;
@@ -659,7 +985,7 @@
         // Ensure continuous floor underneath non-terrain obstacles
         const neededEnd = ob.x + (ob.w || 100) + 120;
         if (neededEnd > cursorX) {
-          addSlope(world, cursorX, curY, neededEnd, curY);
+          addSlope(world, cursorX, curY, neededEnd, curY, courseTheme);
           cursorX = neededEnd;
         }
         const yFloor = curY;
@@ -738,8 +1064,9 @@
       }
     }
 
-    // Final runway past finish line
-    addSlope(world, cursorX, curY, course.finishX + 360, curY);
+      // Final runway past finish line
+      addSlope(world, cursorX, curY, course.finishX + 360, curY, courseTheme);
+    }
 
     // Collectible stars from course data
     for (const [sx, sy] of (course.stars || [])) {
@@ -753,7 +1080,7 @@
 
   const COURSES = COURSE_DATA;
 
-  function addSlope(world, x1, y1, x2, y2) {
+  function addSlope(world, x1, y1, x2, y2, theme = "asphalt", isPitFloor = false) {
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = Math.hypot(dx, dy);
@@ -764,13 +1091,13 @@
     const body = Bodies.rectangle(mx, my, len + 8, thick, {
       isStatic: true,
       angle: ang,
-      friction: 0.96,
+      friction: theme === "water" ? 0.55 : 0.96,
       restitution: 0.06,
       label: "ground",
       collisionFilter: { category: CAT_GROUND },
     });
     World.add(world, body);
-    staticVisuals.push({ type: "slope", x1, y1, x2, y2, ang, len, body });
+    staticVisuals.push({ type: "slope", x1, y1, x2, y2, ang, len, body, theme, isPitFloor });
   }
 
   function addBump(world, x, floorY, r) {
@@ -868,7 +1195,10 @@
   const rankHud = document.getElementById("rank-hud");
   const rankBadge = document.getElementById("rank-badge");
   const rankGap = document.getElementById("rank-gap");
+  const segmentHud = document.getElementById("segment-hud");
   const spurtBadge = document.getElementById("spurt-badge");
+  const overtakeCutinEl = document.getElementById("overtake-cutin");
+  const telegraphBannerEl = document.getElementById("telegraph-banner");
   const itemBanner = document.getElementById("item-banner");
   const ghostBanner = document.getElementById("ghost-challenge-banner");
   const ghostBannerText = document.getElementById("ghost-banner-text");
@@ -901,6 +1231,8 @@
   const turboBarFill = document.getElementById("turbo-bar-fill");
   const btnTurbo = document.getElementById("btn-turbo");
   const turboBtnLbl = document.getElementById("turbo-btn-lbl");
+  const btnSwapLeg = document.getElementById("btn-swap-leg");
+  const swapLegLbl = document.getElementById("swap-leg-lbl");
   const btnRestartRace = document.getElementById("btn-restart-race");
   const redrawLbl = document.getElementById("redraw-lbl");
   const btnClearPad = document.getElementById("btn-clear-pad");
@@ -929,6 +1261,8 @@
   let currentLegRadius = 0;
   let currentHubOffsetY = LEG_ZONE_CONFIG.hubOffsetY;
   let currentMode = "chaos";
+  let currentShapeKind = "chaos"; // "wheel"|"triangle"|"square"|"spider"|"longleg"|"hook"|"spring"|"chaos"
+  let legBPhaseOffset = Math.PI;  // Exact phase angle baked into legB (Math.PI = 180° opposite legA!)
   let lastFeatures = null;
   let modeBannerTimer = 0;
   let springTimerMs = 0;
@@ -980,7 +1314,9 @@
   let isBehind = false;
   let finalSpurtActive = false;
   let heartbeatTimer = 0;
-  let activeHazard = null;      // "sticky" | "ice" | "wind" | null (real terrain handicap!)
+  let activeHazard = null;      // "sticky" | "ice" | "wind" | "water" | null (real terrain handicap!)
+  let inWater = false;
+  let waterSplashSfxCd = 0;
   let activeStickyFloorY = 320;
   let hazardSfxCooldown = 0;
   let iceSlipPhase = 0;
@@ -993,9 +1329,29 @@
   let itemHistory = [];
   let activeGhost = null;      // Friend Ghost Challenge payload from ?ghost=...
   let lastLegTitle = { grade: "S", ko: "전설의 감자바퀴", vi: "Bánh xe khoai tây" };
+  let activeSegment = null;    // Current segment object on segmented courses
+  let currentSegmentIdx = -1;
+  let segmentLingerSec = 0;    // Seconds spent lingering inside the same segment
+  let gapFallCount = 0;
+  let gapFallSlowSec = 0;
+  let chaseCloud = {
+    active: false,
+    x: -180,
+    y: 260,
+    surging: false,
+    slowSec: 0,
+    hitCooldownSec: 0,
+    hitCount: 0,
+  };
   let speechBubble = { text: "", timer: 0 };
+  let overtakeCutin = { text: "", kind: "gain", timer: 0 };
+  let overtakeCutinCount = 0;
+  let activeTelegraph = null; // { type: "gap"|"downhill"|"uphill", text: string } | null
+  let edgeRadarState = { behindRival: null, aheadRival: null, cloudDistPx: null };
+  let speedLinesActive = false;
+  let radarRendered = false;
 
-  let courseItems = { stars: [], eggs: [], droppedHoneys: [], trampolines: [], boosters: [], ceilings: [], zones: [] };
+  let courseItems = { stars: [], eggs: [], droppedHoneys: [], segments: [], cliffGaps: [], trampolines: [], boosters: [], ceilings: [], zones: [] };
   let particles = [];
   let rivals = [];          // All 3 other Dragon Brothers (each with a STRICTLY DISTINCT leg mode!)
   let rivalState = { x: 110, y: 270, angle: 0, mode: "wheel" }; // Alias to leading rival
@@ -1043,6 +1399,7 @@
 
   // Drawing pad state (supports multiple strokes before tapping Go/Transform!)
   let isDrawing = false;
+  let midRaceSwapOpen = false;
   let rawStroke = [];
   let pendingStrokes = [];
 
@@ -1479,10 +1836,12 @@
     document.getElementById("preset-lbl").textContent = tr("presetLbl");
     document.getElementById("p-wheel").textContent = tr("pWheel");
     document.getElementById("p-hook").textContent = tr("pHook");
+    const pSpiderEl = document.getElementById("p-spider");
+    if (pSpiderEl) pSpiderEl.textContent = tr("pSpider");
     document.getElementById("p-zig").textContent = tr("pZig");
     document.getElementById("char-lbl").textContent = tr("charLbl");
     document.getElementById("restart-lbl").textContent = tr("restartLbl");
-    if (redrawLbl) redrawLbl.textContent = lang === "vi" ? "Vẽ lại" : lang === "ko" ? "다시 그리기" : "다시 그리기";
+    if (redrawLbl) redrawLbl.textContent = lang === "vi" ? "Lại" : "처음";
     document.getElementById("finish-leg-label").textContent = tr("legLbl");
     document.getElementById("fm-time-lbl").textContent = tr("fmTime");
     document.getElementById("fm-stars-lbl").textContent = tr("fmStars");
@@ -1499,13 +1858,88 @@
     if (rivals.length) updateStandingsBar();
   }
 
+  function openMidRaceSwap() {
+    if (!raceStarted || raceFinished) return;
+    midRaceSwapOpen = true;
+    pendingStrokes = [];
+    rawStroke = [];
+    isDrawing = false;
+    clearDrawPad();
+    if (modeBanner) modeBanner.hidden = true;
+    slowmoBadge.hidden = false;
+    slowmoBadge.textContent = tr("slowmo");
+    updatePadActionButtons();
+  }
+
+  function closeMidRaceSwap() {
+    midRaceSwapOpen = false;
+    pendingStrokes = [];
+    rawStroke = [];
+    isDrawing = false;
+    slowmoBadge.hidden = true;
+    updatePadActionButtons();
+  }
+
+  function popRankBadge() {
+    if (!rankHud) return;
+    rankHud.classList.remove("is-pop");
+    void rankHud.offsetWidth;
+    rankHud.classList.add("is-pop");
+  }
+
+  function triggerOvertakeCutin(isGain, rivalId = null) {
+    overtakeCutinCount += 1;
+    const rName = rivalId && CHARS[rivalId]
+      ? (lang === "vi" ? CHARS[rivalId].vi : CHARS[rivalId].ko)
+      : (lang === "vi" ? "Đối thủ" : "라이벌");
+    let text;
+    if (isGain) {
+      if (playerRank === 1) {
+        text = lang === "vi" ? "👑 CHIẾM NGÔI HẠNG 1!!" : "👑 1등 탈환!! 역전 성공!!";
+      } else {
+        text = lang === "vi" ? `🔥 VƯỢT LÊN HẠNG ${playerRank}!!` : `🔥 추월!! ${playerRank}등 등극!!`;
+      }
+    } else {
+      text = lang === "vi"
+        ? `😱 Bị ${rName} vượt rồi!!`
+        : `😱 ${rName}한테 잡혔다!!`;
+      shakeTime = Math.max(shakeTime, HUD_IMPACT_CONFIG.overtakeShakeSec);
+    }
+    overtakeCutin = {
+      text,
+      kind: isGain ? "gain" : "loss",
+      timer: HUD_IMPACT_CONFIG.overtakeCutinSec,
+    };
+    popRankBadge();
+    if (modeBanner) modeBanner.hidden = true;
+    if (overtakeCutinEl) {
+      overtakeCutinEl.textContent = text;
+      overtakeCutinEl.classList.remove("is-gain", "is-loss");
+      void overtakeCutinEl.offsetWidth;
+      overtakeCutinEl.classList.add(isGain ? "is-gain" : "is-loss");
+      overtakeCutinEl.hidden = false;
+    }
+  }
+
   function updateTurboUI() {
-    if (appEl) appEl.classList.toggle("is-racing", raceStarted);
+    if (appEl) {
+      appEl.classList.toggle("is-racing", raceStarted);
+      appEl.classList.toggle("is-mid-swap", raceStarted && !raceFinished && midRaceSwapOpen);
+    }
     syncStageCanvasSize();
     if (!turboDock || !turboBarFill || !btnTurbo || !turboBtnLbl) return;
     const racing = raceStarted && !raceFinished;
-    if (padActionsDraw) padActionsDraw.hidden = racing;
+    if (padActionsDraw) padActionsDraw.hidden = racing && !midRaceSwapOpen;
     turboDock.hidden = !racing;
+    if (btnSwapLeg) {
+      btnSwapLeg.classList.toggle("is-open", midRaceSwapOpen);
+      if (swapLegLbl) {
+        swapLegLbl.textContent = midRaceSwapOpen
+          ? (lang === "vi" ? "Đóng" : "닫기")
+          : (lang === "vi" ? "Đổi chân!" : "다리 변신!");
+      }
+    }
+    if (redrawLbl) redrawLbl.textContent = lang === "vi" ? "Lại" : "처음";
     if (!racing) return;
 
     const pct = Math.max(0, Math.min(100, Math.round(turboCharge)));
@@ -1537,11 +1971,18 @@
     const padCol = document.querySelector(".pad-column");
     const padTitleEl = document.getElementById("pad-title");
     const padWaterEl = document.getElementById("pad-watermark");
-    const locked = raceStarted || raceFinished;
+    // ⚡ V19 Zero-Jump Instant Draw: pad & presets stay ALWAYS unlocked during active racing!
+    const locked = raceFinished;
 
     if (padCol) padCol.classList.toggle("is-locked", locked);
-    if (padTitleEl) padTitleEl.textContent = locked ? tr("padLockedTitle") : tr("padTitle");
-    if (padWaterEl) padWaterEl.textContent = locked ? tr("padLockedWater") : tr("padWater");
+    if (padTitleEl) {
+      padTitleEl.textContent = locked ? tr("padLockedTitle") : tr("padTitle");
+    }
+    if (padWaterEl) {
+      padWaterEl.textContent = raceStarted && !raceFinished
+        ? (lang === "vi" ? "✏️ Vẽ thả tay là đổi chân ngay!" : "✏️ 바로 그리세요! 손 떼면 즉시 변신!")
+        : locked ? tr("padLockedWater") : tr("padWater");
+    }
     if (btnClearPad) btnClearPad.disabled = locked;
     document.querySelectorAll(".preset-btn").forEach((b) => {
       b.disabled = locked;
@@ -1556,7 +1997,7 @@
       return;
     }
     const hasPending = pendingStrokes.length > 0;
-    const baseText = tr("goStartLbl");
+    const baseText = raceStarted ? tr("goSwapLbl") : tr("goStartLbl");
     goLbl.textContent = hasPending ? `${baseText} (${pendingStrokes.length})` : baseText;
     btnGoPad.disabled = !hasPending;
     btnGoPad.classList.toggle("is-ready", hasPending);
@@ -1588,10 +2029,10 @@
     return sampled;
   }
 
-  function normalizeStrokes(rawStrokes, mode = "legs") {
-    const valid = (rawStrokes || []).filter((s) => Array.isArray(s) && s.length >= 2);
+  function normalizeStrokes(rawStrokes, mode = "legs", shapeKind = "longleg") {
+    const valid = (rawStrokes || []).filter((s) => Array.isArray(s) && s.length >= 2).slice(0, 8);
     if (!valid.length) return [[{ x: -24, y: 0 }, { x: 0, y: 26 }, { x: 24, y: 0 }]];
-    const perLimit = valid.length >= 3 ? 8 : valid.length === 2 ? 11 : 15;
+    const perLimit = valid.length >= 4 ? 6 : valid.length === 3 ? 8 : valid.length === 2 ? 11 : 15;
     const resampled = valid.map((s) => resampleOneStroke(s, perLimit));
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -1608,24 +2049,43 @@
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
 
-    if (mode === "wheel" || mode === "chaos") {
-      // Classic bold rotating wheel / polygon centered around character axle
-      const capR = mode === "wheel" ? LEG_ZONE_CONFIG.wheelRadiusMax : LEG_ZONE_CONFIG.chaosRadiusMax;
+    // Centered rotating shapes: Wheel, Triangle, Square, 6-Leg Spider/Gear, Chaos!
+    const isCenteredShape = (
+      mode === "wheel" ||
+      mode === "chaos" ||
+      shapeKind === "spider" ||
+      shapeKind === "triangle" ||
+      shapeKind === "square"
+    );
+    if (isCenteredShape) {
+      const capR = mode === "wheel" ? LEG_ZONE_CONFIG.wheelRadiusMax : (shapeKind === "spider" ? 45 : LEG_ZONE_CONFIG.chaosRadiusMax);
       const centered = resampled.map((s) => s.map((p) => ({ x: p.x - cx, y: p.y - cy })));
       let maxR = 1;
       for (const s of centered) {
         for (const p of s) maxR = Math.max(maxR, Math.hypot(p.x, p.y));
       }
-      const desiredR = Math.max(30, Math.min(capR, maxR * 0.72));
+      const desiredR = Math.max(34, Math.min(capR, maxR * 0.78));
       const scale = desiredR / maxR;
       return centered.map((s) => s.map((p) => ({ x: p.x * scale, y: p.y * scale })));
     }
 
-    // Legs & Spring: bold natural span sprouting cleanly downward from hip/waist pivot
-    const scaleX = LEG_ZONE_CONFIG.maxWidth / w;
-    const scaleY = LEG_ZONE_CONFIG.maxHeight / h;
-    const scale = Math.min(scaleX, scaleY, 0.88);
-    const minScale = Math.max(scale, Math.min(34 / Math.max(w, h), scaleX, scaleY));
+    if (mode === "spring") {
+      // Spring: upright vertical coil sprouting cleanly below hip
+      const scaleX = LEG_ZONE_CONFIG.maxWidth / w;
+      const scaleY = LEG_ZONE_CONFIG.maxHeight / h;
+      const scale = Math.min(scaleX, scaleY, 0.88);
+      const minScale = Math.max(scale, Math.min(34 / Math.max(w, h), scaleX, scaleY));
+      return resampled.map((s) => s.map((p) => ({
+        x: (p.x - cx) * minScale,
+        y: Math.max(0, (p.y - minY) * minScale),
+      })));
+    }
+
+    // 180° Twin Alternating Long Legs / Hook: anchor TOP at hip axle (0,0), reach ~46-52px outward for proud strides!
+    const targetLen = 50;
+    const maxDim = Math.max(w, h);
+    const scale = Math.min(targetLen / maxDim, 0.85);
+    const minScale = Math.max(scale, Math.min(40 / maxDim, 1.35));
     return resampled.map((s) => s.map((p) => ({
       x: (p.x - cx) * minScale,
       y: Math.max(0, (p.y - minY) * minScale),
@@ -1639,19 +2099,23 @@
 
   // ===== SHAPE CLASSIFIER (aspect ratio, direction reversals, downward protrusions) =====
   function classifyDrawing(rawPts) {
-    if (!rawPts || rawPts.length < 3) {
+    if (!rawPts || rawPts.length < 2) {
       return { mode: "chaos", features: { aspect: 1, closeRatio: 1, xReversals: 0, yReversals: 0, downProngs: 0, radialCV: 1 } };
     }
+    // If a super-fast straight swipe only captured 2 endpoints, add a midpoint so tall legs classify cleanly!
+    const inputPts = rawPts.length === 2
+      ? [rawPts[0], { x: (rawPts[0].x + rawPts[1].x) * 0.5, y: (rawPts[0].y + rawPts[1].y) * 0.5 }, rawPts[1]]
+      : rawPts;
 
     // Simplify stroke gently (min 6px step) to avoid hand-jitter false reversals
-    const pts = [rawPts[0]];
-    for (let i = 1; i < rawPts.length; i += 1) {
+    const pts = [inputPts[0]];
+    for (let i = 1; i < inputPts.length; i += 1) {
       const prev = pts[pts.length - 1];
-      if (Math.hypot(rawPts[i].x - prev.x, rawPts[i].y - prev.y) >= 6) {
-        pts.push(rawPts[i]);
+      if (Math.hypot(inputPts[i].x - prev.x, inputPts[i].y - prev.y) >= 6) {
+        pts.push(inputPts[i]);
       }
     }
-    if (pts[pts.length - 1] !== rawPts[rawPts.length - 1]) pts.push(rawPts[rawPts.length - 1]);
+    if (pts[pts.length - 1] !== inputPts[inputPts.length - 1]) pts.push(inputPts[inputPts.length - 1]);
     if (pts.length < 3) {
       return { mode: "chaos", features: { aspect: 1, closeRatio: 1, xReversals: 0, yReversals: 0, downProngs: 0, radialCV: 1 } };
     }
@@ -1739,20 +2203,35 @@
     }
     const absTurn = Math.abs(netTurn);
 
-    // Count sharp corners (turns >= 72°) — separates sharp triangles/squares from smooth circles!
+    // Count sharp corners (turns >= 72°) — includes closing vertex on closed polygons so △=3 and □=4!
     let sharpCorners = 0;
+    let firstSegAng = null;
     let prevSegAng = null;
     for (let i = 1; i < pts.length; i += 1) {
       const dx = pts[i].x - pts[i - 1].x;
       const dy = pts[i].y - pts[i - 1].y;
       if (Math.hypot(dx, dy) < 10) continue;
       const a = Math.atan2(dy, dx);
+      if (firstSegAng === null) firstSegAng = a;
       if (prevSegAng !== null) {
         let d = Math.abs(a - prevSegAng);
         if (d > Math.PI) d = Math.PI * 2 - d;
         if (d >= 1.25) sharpCorners += 1;
       }
       prevSegAng = a;
+    }
+    if (closeRatio <= 0.48 && firstSegAng !== null && prevSegAng !== null) {
+      let dClose = Math.abs(firstSegAng - prevSegAng);
+      if (dClose > Math.PI) dClose = Math.PI * 2 - dClose;
+      if (dClose >= 1.25) sharpCorners += 1;
+    }
+
+    // Count radial outer peaks around centroid (detects single-stroke 5~8 pointed Star / 6-Leg Spider / Gear!)
+    let radialPeaks = 0;
+    for (let i = 1; i < radii.length - 1; i += 1) {
+      if (radii[i] > meanR * 1.16 && radii[i] >= radii[i - 1] && radii[i] > radii[i + 1]) {
+        radialPeaks += 1;
+      }
     }
 
     const features = {
@@ -1764,47 +2243,59 @@
       radialCV: Number(radialCV.toFixed(2)),
       netTurnDeg: Math.round((absTurn * 180) / Math.PI),
       sharpCorners,
+      radialPeaks,
     };
 
-    // 1) Forgiving hand-drawn circle / oval -> WHEEL (smooth loop, NOT a sharp triangle/square!)
-    const isClosedPolygon = closeRatio <= 0.45 && absTurn >= 3.1;
+    // 1) Smooth hand-drawn circle / oval -> WHEEL (silky rolling!)
+    const isClosedPolygon = closeRatio <= 0.48 && absTurn >= 3.0;
     const isSmoothWheel = absTurn >= 3.1 && closeRatio <= 0.58 && aspect >= 0.52 && aspect <= 1.95
       && radialCV <= 0.24 && sharpCorners <= 1 && xReversals <= 3 && yReversals <= 3;
     if (isSmoothWheel) {
-      return { mode: "wheel", features };
+      return { mode: "wheel", shapeKind: "wheel", features };
     }
-    // Sharp closed polygons (triangle △, square □, diamond ◇) -> CHAOS (clunky tumbling, NEVER spring!)
+    // 2) Single-stroke Star / Gear / 6-Leg Spider (5+ protruding radial peaks!)
+    if (radialPeaks >= 5 && closeRatio <= 0.55) {
+      return { mode: "legs", shapeKind: "spider", features };
+    }
+    // 3) Closed sharp polygons -> TRIANGLE (3-beat thump!) or SQUARE (4-beat clack!) or CHAOS
     if (isClosedPolygon) {
-      return { mode: "chaos", features };
+      if (sharpCorners >= 2 && sharpCorners <= 3) {
+        return { mode: "chaos", shapeKind: "triangle", features };
+      }
+      if (sharpCorners === 4 || (sharpCorners >= 3 && aspect >= 0.65 && aspect <= 1.55 && radialCV < 0.28)) {
+        return { mode: "chaos", shapeKind: "square", features };
+      }
+      return { mode: "chaos", shapeKind: "chaos", features };
     }
-    // 2) True OPEN zig-zag / multi-loop coil -> SPRING (requires open stroke + repeated back-and-forth!)
-    const isTallZigZag = closeRatio > 0.45 && height >= width * 0.92 && xReversals >= 3;
-    const isDenseCoil = closeRatio > 0.45 && xReversals >= 4;
+    // 4) True OPEN zig-zag / multi-loop coil -> SPRING (vertical boing-jump bonus!)
+    const isTallZigZag = closeRatio > 0.45 && height >= width * 0.58 && xReversals >= 2;
+    const isDenseCoil = closeRatio > 0.45 && xReversals >= 3;
     if (isTallZigZag || isDenseCoil) {
-      return { mode: "spring", features };
+      return { mode: "spring", shapeKind: "spring", features };
     }
-    // 3) Two or more downward protrusions -> LEGS
-    if (downProngs >= 2) {
-      return { mode: "legs", features };
+    // 5) Open Long Leg / Hook (|, L, J, 7, ^, M) -> 180° TWIN ALTERNATING LEGS!
+    const isTallSingleLeg = closeRatio > 0.45 && height >= 36 && height >= width * 1.05 && xReversals <= 1;
+    const isHookLeg = closeRatio > 0.45 && sharpCorners >= 1 && sharpCorners <= 2 && Math.max(width, height) >= 36;
+    if (downProngs >= 2 || isTallSingleLeg || isHookLeg) {
+      const kind = (isHookLeg && width >= height * 0.45) ? "hook" : "longleg";
+      return { mode: "legs", shapeKind: kind, features };
     }
-    // 4) Everything else -> CHAOS
-    return { mode: "chaos", features };
+    // 6) Everything else -> CHAOS
+    return { mode: "chaos", shapeKind: "chaos", features };
   }
 
-  // Multi-stroke classifier: supports drawing 2 separate legs, wheel+spokes, multi-stroke chaos, etc.!
+  // Multi-stroke classifier: supports 6-leg spider (*), 2 separate legs (| |), wheel+spokes, etc.!
   function classifyStrokes(rawStrokes) {
     const valid = (rawStrokes || []).filter((s) => Array.isArray(s) && s.length >= 2);
     if (!valid.length) return classifyDrawing([]);
     if (valid.length === 1) return classifyDrawing(valid[0]);
 
-    // Check if any stroke is a clear closed round outer wheel (e.g. circle + spokes!)
     const perStroke = valid.map((s) => classifyDrawing(s));
     const wheelHit = perStroke.find((r) => r.mode === "wheel");
     if (wheelHit) {
-      return { mode: "wheel", features: { ...wheelHit.features, strokeCount: valid.length } };
+      return { mode: "wheel", shapeKind: "wheel", features: { ...wheelHit.features, strokeCount: valid.length } };
     }
 
-    // Compute combined bounding box & lowest tip of each separate stroke
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     const strokeLowest = [];
     let totalXRev = 0;
@@ -1827,7 +2318,20 @@
     const height = Math.max(1, maxY - minY);
     const aspect = Number((width / height).toFixed(2));
 
-    // Count distinct downward-extending stroke tips separated horizontally -> 2+ legs!
+    // Count distinct outer radial tips across all strokes (3 crossing lines '*' = 6 spider legs!)
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const diag = Math.max(1, Math.hypot(width, height));
+    const outerTips = [];
+    for (const s of valid) {
+      for (const pt of [s[0], s[s.length - 1]]) {
+        if (Math.hypot(pt.x - cx, pt.y - cy) >= diag * 0.24) {
+          const dup = outerTips.some((t) => Math.hypot(t.x - pt.x, t.y - pt.y) < diag * 0.14);
+          if (!dup) outerTips.push(pt);
+        }
+      }
+    }
+
     const lowerY = minY + height * 0.52;
     const downTips = strokeLowest.filter((p) => p.y >= lowerY).sort((a, b) => a.x - b.x);
     const minSep = Math.max(16, width * 0.18);
@@ -1844,24 +2348,29 @@
       xReversals: totalXRev,
       yReversals: totalYRev,
       downProngs,
+      outerTips: outerTips.length,
     };
 
-    // 2+ separate strokes extending downward (e.g. left leg + right leg!) -> LEGS!
+    // 3+ crossing/radiating strokes (4~8 outer tips, e.g. 6-leg spider '*'!) -> SPIDER!
+    if (valid.length >= 3 && outerTips.length >= 5) {
+      return { mode: "legs", shapeKind: "spider", features };
+    }
+    // 2 separate strokes extending downward (e.g. left leg + right leg!) -> 180° TWIN LONG LEGS!
     if (downProngs >= 2) {
-      return { mode: "legs", features };
+      return { mode: "legs", shapeKind: "longleg", features };
     }
-    // Tall zig-zag / multi-coil -> SPRING (require >=3 X reversals so ordinary shapes don't false-trigger!)
     if (height >= width * 0.92 && totalXRev >= 3) {
-      return { mode: "spring", features };
+      return { mode: "spring", shapeKind: "spring", features };
     }
-    return { mode: "chaos", features };
+    return { mode: "chaos", shapeKind: "chaos", features };
   }
 
-  function showModeBanner(modeId) {
+  function showModeBanner(modeId, shapeKind = null) {
     if (!modeBanner) return;
+    const sInfo = (shapeKind && SHAPE_LABELS[shapeKind]) ? SHAPE_LABELS[shapeKind] : null;
     const cfg = MODE_CONFIG[modeId] || MODE_CONFIG.chaos;
-    modeBanner.textContent = cfg.label[lang] || cfg.label.both;
-    modeBanner.style.background = cfg.color;
+    modeBanner.textContent = sInfo ? (sInfo[lang] || sInfo.both) : (cfg.label[lang] || cfg.label.both);
+    modeBanner.style.background = (sInfo && sInfo.color) ? sInfo.color : cfg.color;
     modeBanner.hidden = false;
     // Restart pop animation cleanly
     modeBanner.style.animation = "none";
@@ -1871,6 +2380,12 @@
     modeBannerTimer = window.setTimeout(() => {
       modeBanner.hidden = true;
     }, 1350);
+  }
+
+  function getPresetStrokes(key) {
+    const p = PRESETS[key];
+    if (!p || !p.length) return [];
+    return Array.isArray(p[0]) ? p : [p];
   }
 
   function sfxStep() {
@@ -1939,9 +2454,9 @@
 
     const compound = Body.create({
       parts,
-      density: (modeCfg.id === "chaos" || modeCfg.id === "wheel") ? 0.0032 : 0.0014,
+      density: modeCfg.id === "spring" ? 0.0014 : 0.0036,
       friction: modeCfg.friction,
-      frictionAir: 0.012,
+      frictionAir: 0.018,
       restitution: modeCfg.restitution,
       label: "leg",
       collisionFilter: {
@@ -1951,18 +2466,26 @@
       },
     });
     if (modeCfg.id === "spring") {
-      // Spring MUST stay strictly vertical (NEVER spin/rotate on impact!)
+      // ONLY Spring stays strictly vertical (boing-jump bonus); ALL other shapes rotate freely via 180° Pure Motor!
       Body.setInertia(compound, Infinity);
+    } else {
+      // Solid rotational inertia floor prevents thin off-center legs from whipping like a chainsaw on floor impact!
+      const minInertia = (modeCfg.id === "legs" && currentShapeKind !== "spider") ? 9500 : 5200;
+      if (compound.inertia < minInertia) {
+        Body.setInertia(compound, minInertia);
+      }
     }
 
     // CRITICAL: Compute exact local hub offset from Matter's shifted center-of-mass!
     const hubOffset = Vector.sub({ x: hubX, y: hubY }, compound.position);
+    const isOffCenterTwin = modeCfg.id === "legs" && currentShapeKind !== "spider";
     const pin = Constraint.create({
       bodyA: chassis,
       pointA: { x: 0, y: hubOffsetY },
       bodyB: compound,
       pointB: hubOffset,
-      stiffness: 1,
+      stiffness: isOffCenterTwin ? 0.88 : 1,
+      damping: isOffCenterTwin ? 0.18 : 0.05,
       length: 0,
     });
 
@@ -1977,20 +2500,54 @@
     legA = legB = pinA = pinB = null;
   }
 
-  function attachStrokes(rawStrokes, isPreset = false, forcedMode = null) {
-    if (!world || !chassis || raceStarted || raceFinished) return;
+  // Zero-explosion physics-safe reposition: resets angles, velocities, exact pin offsets & stuckTracker!
+  function safeTeleportPlayer(targetX, targetY = null, vx = 0, vy = 0) {
+    if (!chassis) return;
+    const floorY = sampleTerrainY(targetX);
+    const clearance = currentHubOffsetY + Math.max(28, currentLegRadius) + 20;
+    const finalY = typeof targetY === "number" ? Math.min(targetY, floorY - clearance) : (floorY - clearance);
+
+    Body.setPosition(chassis, { x: targetX, y: finalY });
+    Body.setAngle(chassis, 0);
+    Body.setVelocity(chassis, { x: vx, y: vy });
+    Body.setAngularVelocity(chassis, 0);
+
+    const hubX = targetX;
+    const hubY = finalY + currentHubOffsetY;
+    if (legA && pinA) {
+      Body.setAngle(legA, 0);
+      Body.setPosition(legA, { x: hubX - pinA.pointB.x, y: hubY - pinA.pointB.y });
+      Body.setVelocity(legA, { x: vx, y: vy });
+      Body.setAngularVelocity(legA, 0);
+    }
+    if (legB && pinB) {
+      Body.setAngle(legB, 0);
+      Body.setPosition(legB, { x: hubX - pinB.pointB.x, y: hubY - pinB.pointB.y });
+      Body.setVelocity(legB, { x: vx, y: vy });
+      Body.setAngularVelocity(legB, 0);
+    }
+
+    lastProgressX = targetX;
+    stuckTimer = 0;
+    strainBlockedSec = 0;
+    legContactFrames = 0;
+  }
+
+  function attachStrokes(rawStrokes, isPreset = false, forcedMode = null, forcedShapeKind = null) {
+    if (!world || !chassis || raceFinished) return;
     const validRaw = (rawStrokes || []).filter((s) => Array.isArray(s) && s.length >= 2);
     if (!validRaw.length) return;
 
     const classified = forcedMode
-      ? { mode: forcedMode, features: { preset: true, strokeCount: validRaw.length } }
+      ? { mode: forcedMode, shapeKind: forcedShapeKind || forcedMode, features: { preset: true, strokeCount: validRaw.length } }
       : classifyStrokes(validRaw);
     currentMode = MODE_CONFIG[classified.mode] ? classified.mode : "chaos";
+    currentShapeKind = SHAPE_LABELS[classified.shapeKind] ? classified.shapeKind : (currentMode === "legs" ? "longleg" : currentMode);
     lastFeatures = classified.features;
     const modeCfg = MODE_CONFIG[currentMode];
 
-    // ① Always fit strokes strictly inside the under-feet Leg Zone (both freehand AND presets!)
-    const normStrokes = normalizeStrokes(validRaw, currentMode);
+    // ① Normalize preserving exact geometry (6-leg spider spokes, sharp △/□ vertices, or 180° twin long legs!)
+    const normStrokes = normalizeStrokes(validRaw, currentMode, currentShapeKind);
     currentLegStrokes = normStrokes;
     currentLegPts = normStrokes[0] || [];
     let maxR = 16;
@@ -2002,22 +2559,32 @@
       }
     }
     currentLegRadius = maxR;
-    currentHubOffsetY = (currentMode === "wheel" || currentMode === "chaos")
-      ? LEG_ZONE_CONFIG.wheelHubOffsetY
-      : LEG_ZONE_CONFIG.hubOffsetY;
+    const isCenteredBody = (
+      currentMode === "wheel" ||
+      currentMode === "chaos" ||
+      currentShapeKind === "spider" ||
+      currentShapeKind === "triangle" ||
+      currentShapeKind === "square"
+    );
+    currentHubOffsetY = isCenteredBody ? LEG_ZONE_CONFIG.wheelHubOffsetY : LEG_ZONE_CONFIG.hubOffsetY;
 
     removeCurrentLegs();
 
-    // CRITICAL: Lift chassis above terrain so newly drawn legs NEVER spawn embedded inside the floor!
-    const floorY = sampleTerrainY(chassis.position.x);
-    const footClearance = (currentMode === "wheel" || currentMode === "chaos")
+    // CRITICAL: Check terrain ahead/center/behind so newly attached rotating legs NEVER spawn embedded in a slope!
+    const floorY = Math.min(
+      sampleTerrainY(chassis.position.x),
+      sampleTerrainY(chassis.position.x + 26),
+      sampleTerrainY(Math.max(20, chassis.position.x - 26))
+    );
+    const footClearance = isCenteredBody
       ? currentHubOffsetY + currentLegRadius
-      : currentHubOffsetY + maxDownY;
-    const safeChassisY = floorY - footClearance - 8;
+      : currentHubOffsetY + Math.max(maxDownY, currentLegRadius);
+    const safeChassisY = floorY - footClearance - 14;
     if (chassis.position.y > safeChassisY) {
       Body.setPosition(chassis, { x: chassis.position.x, y: safeChassisY });
     }
-    Body.setVelocity(chassis, { x: Math.max(0, chassis.velocity.x), y: Math.min(0, chassis.velocity.y) });
+    const initVx = Math.max(0, Math.min(chassis.velocity.x, 1.8));
+    Body.setVelocity(chassis, { x: initVx, y: 0 });
     Body.setAngle(chassis, 0);
     Body.setAngularVelocity(chassis, 0);
 
@@ -2025,8 +2592,8 @@
     const hubY = chassis.position.y + currentHubOffsetY;
 
     legBSplitMode = false;
+    legBPhaseOffset = Math.PI;
     if (currentMode === "wheel") {
-      // TRUE DRAWN-SHAPE WHEEL: Rolls physically on the user's ACTUAL drawn curve (bumpy oval wobbles, smooth circle flies!)
       const cv = (lastFeatures && typeof lastFeatures.radialCV === "number") ? lastFeatures.radialCV : 0.02;
       wheelRoundnessMult = Math.max(0.84, Math.min(1.04, 1.04 - cv * 0.85));
       const built = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
@@ -2046,32 +2613,37 @@
       legAStrokes = normStrokes;
       legBStrokes = [];
       World.add(world, [legA, pinA]);
-    } else if (currentMode === "legs" && normStrokes.length >= 2) {
-      // User drew 2+ separate legs! Split them directly into Leg A & Leg B so they walk independently!
-      legAStrokes = normStrokes.filter((_, i) => i % 2 === 0);
-      legBStrokes = normStrokes.filter((_, i) => i % 2 === 1);
-      legBSplitMode = true;
-      const builtA = createMultiStrokeLeg(hubX, hubY, legAStrokes, 0, modeCfg, currentHubOffsetY);
-      const builtB = createMultiStrokeLeg(hubX, hubY, legBStrokes, 0, modeCfg, currentHubOffsetY);
+    } else if (currentShapeKind === "spider") {
+      // 🕷️ 6-Leg Spider / Gear: single centered multi-spoke rigid body preserving ALL 6+ radial legs!
+      legAStrokes = normStrokes;
+      legBStrokes = [];
+      const builtA = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
       legA = builtA.body;
       pinA = builtA.pin;
-      legB = builtB.body;
-      pinB = builtB.pin;
-      World.add(world, [legA, legB, pinA, pinB]);
+      legB = null;
+      pinB = null;
+      World.add(world, [legA, pinA]);
     } else if (currentMode === "legs") {
-      // Single-stroke legs (e.g. M or ^ or hook): both legs stay downward under feet (no upside-down flip!)
-      legAStrokes = normStrokes;
-      legBStrokes = normStrokes;
-      legBSplitMode = true;
-      const builtA = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
-      const builtB = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
+      // 🦵 TRUE 180° TWIN ALTERNATING ROTATING LEGS (Authentic Draw Climber Dual-Motor Architecture!)
+      // Leg A starts at 0° (downward), Leg B starts at 180° (Math.PI opposite) -> continuous alternating walking strides!
+      if (normStrokes.length >= 2) {
+        legAStrokes = normStrokes.filter((_, i) => i % 2 === 0);
+        legBStrokes = normStrokes.filter((_, i) => i % 2 === 1);
+      } else {
+        legAStrokes = normStrokes;
+        legBStrokes = normStrokes;
+      }
+      legBSplitMode = false;
+      legBPhaseOffset = Math.PI;
+      const builtA = createMultiStrokeLeg(hubX, hubY, legAStrokes, 0, modeCfg, currentHubOffsetY);
+      const builtB = createMultiStrokeLeg(hubX, hubY, legBStrokes, Math.PI, modeCfg, currentHubOffsetY);
       legA = builtA.body;
       pinA = builtA.pin;
       legB = builtB.body;
       pinB = builtB.pin;
       World.add(world, [legA, legB, pinA, pinB]);
     } else {
-      // Chaos: single raw polygon rotating cleanly around Kkoryong's pelvis (shows EXACT drawn △ / □ shape!)
+      // △ Triangle / □ Square / 💥 Chaos: single raw polygon rotating cleanly on its exact drawn corners!
       legAStrokes = normStrokes;
       legBStrokes = [];
       const builtA = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
@@ -2094,6 +2666,7 @@
     pendingStrokes = [];
     rawStroke = [];
     isDrawing = false;
+    midRaceSwapOpen = false;
     slowmoBadge.hidden = true;
 
     const firstStart = !hasDrawnOnce;
@@ -2103,14 +2676,13 @@
     hintBanner.hidden = true;
     updatePadActionButtons();
 
-    showModeBanner(currentMode);
+    showModeBanner(currentMode, currentShapeKind);
 
     spawnParticles(hubX, hubY, modeCfg.color, 18);
-    sfxSwap();
     if (firstStart) {
-      speakVoice("start");
-    } else if (swapCount % 2 === 0) {
-      speakVoice("swap");
+      sfxRaceStart();
+    } else {
+      sfxSwap();
     }
     drawPadThumbnail();
   }
@@ -2162,7 +2734,7 @@
     staticVisuals = [];
     seesawBodies = [];
     movingBlocks = [];
-    courseItems = { stars: [], eggs: [], droppedHoneys: [], trampolines: [], boosters: [], ceilings: [], zones: [], ices: [], stickies: [], winds: [], gaps: [], steps: [] };
+    courseItems = { stars: [], eggs: [], droppedHoneys: [], segments: [], cliffGaps: [], waters: [], biomeGates: [], trampolines: [], boosters: [], ceilings: [], zones: [], ices: [], stickies: [], winds: [], gaps: [], steps: [] };
     particles = [];
 
     // Left start wall so player never rolls off backward
@@ -2195,7 +2767,10 @@
     pendingStrokes = [];
     rawStroke = [];
     isDrawing = false;
+    midRaceSwapOpen = false;
     currentMode = "chaos";
+    currentShapeKind = "chaos";
+    legBPhaseOffset = Math.PI;
     lastFeatures = null;
     springTimerMs = 0;
     springSquash = 0;
@@ -2240,6 +2815,8 @@
     finalSpurtActive = false;
     heartbeatTimer = 0;
     activeHazard = null;
+    inWater = false;
+    waterSplashSfxCd = 0;
     activeStickyFloorY = 320;
     hazardSfxCooldown = 0;
     iceSlipPhase = 0;
@@ -2252,9 +2829,42 @@
     itemHistory = [];
     if (itemBanner) itemBanner.hidden = true;
     if (shareToast) shareToast.hidden = true;
+    activeSegment = null;
+    currentSegmentIdx = -1;
+    segmentLingerSec = 0;
+    gapFallCount = 0;
+    gapFallSlowSec = 0;
+    const isSegmented = Boolean(CHASE_CLOUD_CONFIG.enabledOnSegmented && courseItems.segments && courseItems.segments.length);
+    chaseCloud = {
+      active: isSegmented,
+      x: 110 - CHASE_CLOUD_CONFIG.startOffsetX,
+      y: (COURSES[courseIdx].floorY || 320) - 70,
+      surging: false,
+      slowSec: 0,
+      hitCooldownSec: 0,
+      hitCount: 0,
+    };
+    if (segmentHud) {
+      segmentHud.hidden = true;
+      segmentHud.classList.remove("is-gap", "is-downhill", "is-danger");
+    }
     updateGhostBanner();
     speechBubble = { text: "", timer: 0 };
-    if (appEl) appEl.classList.remove("is-racing");
+    overtakeCutin = { text: "", kind: "gain", timer: 0 };
+    overtakeCutinCount = 0;
+    activeTelegraph = null;
+    edgeRadarState = { behindRival: null, aheadRival: null, cloudDistPx: null };
+    speedLinesActive = false;
+    radarRendered = false;
+    if (overtakeCutinEl) {
+      overtakeCutinEl.hidden = true;
+      overtakeCutinEl.classList.remove("is-gain", "is-loss");
+    }
+    if (telegraphBannerEl) telegraphBannerEl.hidden = true;
+    const initPadBox = document.querySelector(".draw-pad-box");
+    if (initPadBox) initPadBox.classList.remove("is-telegraph");
+    if (btnSwapLeg) btnSwapLeg.classList.remove("is-urgent");
+    if (appEl) appEl.classList.remove("is-racing", "is-mid-swap");
     syncStageCanvasSize();
     currentZoom = getTargetCameraZoom();
     camX = 0;
@@ -2353,9 +2963,9 @@
     if (!engine || !chassis) return;
     const course = COURSES[courseIdx];
 
-    // Bullet-time slow motion while player is drawing multi-stroke legs mid-race!
-    const editingMidRace = (isDrawing || pendingStrokes.length > 0) && raceStarted && !raceFinished;
-    const timeScale = editingMidRace ? 0.14 : 1.0;
+    // ⚡ V19 Zero-Jump Bullet-Time: gently slows time ONLY while finger is actively drawing on pad mid-race!
+    const editingMidRace = (isDrawing || midRaceSwapOpen) && raceStarted && !raceFinished;
+    const timeScale = editingMidRace ? 0.18 : 1.0;
     const effDt = dtSec * timeScale;
 
     if (raceStarted && !raceFinished) {
@@ -2394,6 +3004,7 @@
       let onSticky = false;
       let onIce = false;
       let inWind = null;
+      let hitWater = null;
       for (const st of courseItems.stickies) {
         if (Math.abs(chassis.position.x - st.x) < st.w * 0.5 && Math.abs(chassis.position.y - st.y) < 86 && chassis.velocity.y > -2.5) {
           onSticky = true;
@@ -2413,8 +3024,16 @@
           break;
         }
       }
+      for (const wt of (courseItems.waters || [])) {
+        if (chassis.position.x >= wt.x1 && chassis.position.x <= wt.x2 && chassis.position.y >= wt.y - 96) {
+          hitWater = wt;
+          break;
+        }
+      }
+      inWater = Boolean(hitWater);
+      if (waterSplashSfxCd > 0) waterSplashSfxCd = Math.max(0, waterSplashSfxCd - effDt);
       const prevHazard = activeHazard;
-      activeHazard = onSticky ? "sticky" : onIce ? "ice" : inWind ? "wind" : null;
+      activeHazard = onSticky ? "sticky" : onIce ? "ice" : inWind ? "wind" : inWater ? "water" : null;
       if (hazardSfxCooldown > 0) hazardSfxCooldown = Math.max(0, hazardSfxCooldown - effDt);
 
       // Comedic feedback & SFX on hazard entry!
@@ -2426,6 +3045,14 @@
         } else if (activeHazard === "ice" && currentMode === "wheel") {
           sfxSlip();
           speechBubble = { text: lang === "vi" ? "❄️ Trơn quá!! Trượt rồi!!" : lang === "ko" ? "❄️ 미끄덩!! 헛바퀴!!" : "❄️ 미끄덩!! · Trơn quá!!", timer: 1.7 };
+        } else if (activeHazard === "water") {
+          sfxSplash();
+          speechBubble = {
+            text: currentMode === "legs"
+              ? (lang === "vi" ? "🌊 Bơi siêu nhanh!!" : lang === "ko" ? "🌊 첨벙첨벙 폭풍 수영!!" : "🌊 첨벙첨벙! · Bơi nhanh!!")
+              : (lang === "vi" ? "🌊 Vẽ 6 chân bơi nhé!" : lang === "ko" ? "🌊 6발/긴다리로 헤엄쳐!" : "🌊 6발로 수영! · Bơi nào!"),
+            timer: 1.7,
+          };
         } else if (activeHazard === "wind") {
           sfxWind();
           speechBubble = {
@@ -2448,6 +3075,100 @@
       }
       const isJumbo = activeItemType === "jumbo" && activeItemSec > 0;
       const isRocket = activeItemType === "rocket" && activeItemSec > 0;
+
+      // ① Segment Detection & Real Mode-Differentiated Elevation Physics (Course 1: uphill -> gap -> downhill!)
+      if (gapFallSlowSec > 0) gapFallSlowSec = Math.max(0, gapFallSlowSec - effDt);
+      if (chaseCloud.slowSec > 0) chaseCloud.slowSec = Math.max(0, chaseCloud.slowSec - effDt);
+      if (chaseCloud.hitCooldownSec > 0) chaseCloud.hitCooldownSec = Math.max(0, chaseCloud.hitCooldownSec - effDt);
+
+      activeSegment = null;
+      if (courseItems.segments && courseItems.segments.length) {
+        for (const seg of courseItems.segments) {
+          if (chassis.position.x >= seg.x1 && chassis.position.x <= seg.x2) {
+            activeSegment = seg;
+            break;
+          }
+        }
+        const newSegIdx = activeSegment ? activeSegment.index : -1;
+        if (newSegIdx !== currentSegmentIdx) {
+          currentSegmentIdx = newSegIdx;
+          segmentLingerSec = 0;
+        } else if (raceStarted && !raceFinished && newSegIdx >= 0) {
+          segmentLingerSec += effDt;
+        }
+      }
+
+      let segSpeedMult = 1.0;
+      let segExtraSpeedCap = 0;
+      if (activeSegment && !isJumbo && !isRocket) {
+        const diff = activeSegment.difficulty || 1.0;
+        if (activeSegment.type === "uphill") {
+          const uCfg = SEGMENT_CONFIG.uphill;
+          const pmUp = PURE_MOTOR_CONFIG.uphillMaxVx;
+          const skUp = currentShapeKind || currentMode;
+          const slopeTan = Math.abs(activeSegment.endY - activeSegment.startY) / Math.max(1, activeSegment.x2 - activeSegment.x1);
+          if (currentMode === "legs") {
+            const isLong = currentLegRadius >= uCfg.longLegRadiusPx;
+            const longBonus = isLong ? uCfg.longLegBonusMult : 1.0;
+            segSpeedMult = uCfg.legsBaseMult * longBonus;
+            // Cozy kids-pace cleat uphill grip (never slides back, NEVER rockets!)
+            if (legContactFrames > 0) {
+              const slowFactor = (chaseCloud.slowSec > 0 || gapFallSlowSec > 0) ? CHASE_CLOUD_CONFIG.slowSpeedMult : 1.0;
+              const shapeCap = pmUp[skUp] !== undefined ? pmUp[skUp] : (isLong ? uCfg.maxLegUphillVx : uCfg.maxShortLegUphillVx);
+              const capVx = shapeCap * turboMult * slowFactor;
+              const targetUpVx = Math.min(capVx, Math.max(capVx * 0.76, chassis.velocity.x));
+              const targetUpVy = -targetUpVx * slopeTan - 0.22;
+              const blendVx = Math.min(capVx, Math.max(chassis.velocity.x * 0.7 + targetUpVx * 0.3, capVx * 0.68));
+              Body.setVelocity(chassis, { x: blendVx, y: Math.min(chassis.velocity.y, targetUpVy) });
+              if (legA) Body.setVelocity(legA, { x: blendVx, y: Math.min(legA.velocity.y, targetUpVy * 0.9) });
+              if (legB) Body.setVelocity(legB, { x: blendVx, y: Math.min(legB.velocity.y, targetUpVy * 0.9) });
+            }
+          } else if (currentMode === "wheel") {
+            segSpeedMult = uCfg.wheelPenaltyMult / diff;
+            // Even a circle rolls steadily up the hill (~58-68 px/s, never stalls), yet stays noticeably slower than Long Legs!
+            if (legContactFrames > 0) {
+              const slowFactor = (chaseCloud.slowSec > 0 || gapFallSlowSec > 0) ? CHASE_CLOUD_CONFIG.slowSpeedMult : 1.0;
+              const minRollVx = (uCfg.minWheelUphillVx || 0.92) * turboMult * slowFactor;
+              const capRollVx = (uCfg.maxWheelUphillVx || 1.38) * turboMult * slowFactor;
+              const desiredVx = Math.min(capRollVx, Math.max(minRollVx, chassis.velocity.x));
+              const desiredVy = -desiredVx * slopeTan - 0.12;
+              if (chassis.velocity.x < desiredVx) {
+                const blendedVx = chassis.velocity.x * 0.55 + desiredVx * 0.45;
+                Body.setVelocity(chassis, { x: blendedVx, y: Math.min(chassis.velocity.y, desiredVy) });
+                if (legA) Body.setVelocity(legA, { x: blendedVx, y: Math.min(legA.velocity.y, desiredVy) });
+              }
+            } else {
+              Body.applyForce(chassis, chassis.position, { x: -uCfg.slopeGravityDrag * diff * timeScale, y: 0 });
+            }
+          } else if (currentMode === "spring") {
+            segSpeedMult = uCfg.springPenaltyMult / diff;
+          } else if (skUp === "triangle" || skUp === "square") {
+            // △ Triangle & □ Square corners physically bite the slope better than a smooth circle!
+            segSpeedMult = (skUp === "square" ? 0.90 : 0.84) / diff;
+          } else {
+            segSpeedMult = uCfg.chaosPenaltyMult / diff;
+            Body.applyForce(chassis, chassis.position, { x: -uCfg.slopeGravityDrag * 0.55 * diff * timeScale, y: 0 });
+          }
+        } else if (activeSegment.type === "downhill") {
+          const dCfg = SEGMENT_CONFIG.downhill;
+          if (currentMode === "wheel") {
+            segSpeedMult = dCfg.wheelAccelMult;
+            segExtraSpeedCap = dCfg.wheelMaxSpeedBonus;
+            Body.applyForce(chassis, chassis.position, { x: dCfg.gravityAssistForce * diff * timeScale, y: 0 });
+          } else if (currentMode === "chaos") {
+            segSpeedMult = dCfg.chaosDownhillMult;
+            Body.applyForce(chassis, chassis.position, { x: dCfg.gravityAssistForce * 0.35 * diff * timeScale, y: 0 });
+          } else if (currentMode === "legs") {
+            segSpeedMult = dCfg.legsDownhillMult;
+          } else if (currentMode === "spring") {
+            segSpeedMult = dCfg.springDownhillMult;
+          }
+        }
+      }
+
+      // Temporary gentle slow-down when booped by Chase Storm Cloud or climbing out of a gap fall
+      const chasePenaltyMult = (chaseCloud.slowSec > 0 || gapFallSlowSec > 0) ? CHASE_CLOUD_CONFIG.slowSpeedMult : 1.0;
+      const combinedSegMult = segSpeedMult * chasePenaltyMult;
 
       // Compute mode-specific real handicap multipliers (Spring beats Sticky, Legs/Spikes beat Ice & Wind! Jumbo & Rocket crush hazards!)
       const stickyActive = onSticky && currentMode !== "spring" && turboActiveSec <= 0 && !isJumbo && !isRocket;
@@ -2482,37 +3203,8 @@
         Body.setAngularVelocity(chassis, chassis.angularVelocity + uprightForce);
       }
 
-      if (currentMode === "wheel") {
-        // ⭕ TRUE DRAWN-SHAPE WHEEL: Sticks in honey (slow spin), slips & wheelspins on ice!
-        const effSpeed = mCfg.speed * wheelRoundnessMult * turboMult * stickySpeedMult * iceGripMult;
-        const targetW = mCfg.motorOmega * wheelRoundnessMult * turboMult * stickyOmegaMult * iceSpinMult * timeScale;
-        Body.setAngularVelocity(legA, targetW);
-        if (legA.angularVelocity < targetW * 0.55) {
-          Body.setAngle(legA, legA.angle + targetW * 0.4);
-        }
-        if (legContactFrames > 0) {
-          legContactFrames -= 1;
-          const actualW = Math.max(0, legA.angularVelocity);
-          const gripFactor = onIce ? 0.34 : stickyActive ? 0.24 : 0.72;
-          const rollVx = Math.min(effSpeed, actualW * Math.max(20, currentLegRadius * gripFactor));
-          if (onIce) {
-            // Slippery ice inertia: low grip (slips/skids slowly when accelerating, keeps sliding momentum!)
-            Body.setVelocity(chassis, {
-              x: chassis.velocity.x * 0.94 + rollVx * 0.06,
-              y: chassis.velocity.y,
-            });
-          } else if (chassis.velocity.x < rollVx) {
-            Body.setVelocity(chassis, {
-              x: chassis.velocity.x * 0.68 + rollVx * 0.32,
-              y: chassis.velocity.y,
-            });
-          }
-          if (chassis.velocity.x < effSpeed) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * iceGripMult * stickySpeedMult * timeScale, y: 0 });
-          }
-        }
-      } else if (currentMode === "spring") {
-        // 🌀 SPRING MODE: Strictly vertical boing-jump (jumps RIGHT OVER sticky honey!)
+      if (currentMode === "spring") {
+        // 🌀 SPRING BONUS MODE: Strictly vertical boing-jump (leaps RIGHT OVER cliff gaps & sticky honey!)
         Body.setAngle(legA, 0);
         Body.setAngularVelocity(legA, 0);
         springTimerMs -= effMs;
@@ -2523,73 +3215,80 @@
         }
         if (legContactFrames > 0) {
           legContactFrames -= 1;
-          if (chassis.velocity.x < mCfg.speed * turboMult) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * timeScale, y: 0 });
+          if (chassis.velocity.x < mCfg.speed * turboMult * combinedSegMult) {
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * combinedSegMult * timeScale, y: 0 });
           }
           if (springTimerMs <= 0 && !isDrawing) {
             springTimerMs = mCfg.jumpIntervalMs * (turboActiveSec > 0 ? 0.8 : 1.0);
             springSquash = 0;
             springJumpCount += 1;
-            const fwd = Math.min(mCfg.speed * turboMult, Math.max(chassis.velocity.x + 1.2, 2.5 * turboMult));
+            const fwd = Math.min(mCfg.speed * turboMult * combinedSegMult, Math.max(chassis.velocity.x + 1.2, 2.5 * turboMult * combinedSegMult));
             Body.setVelocity(chassis, { x: fwd, y: -mCfg.jumpImpulse });
             Body.setVelocity(legA, { x: fwd, y: -mCfg.jumpImpulse });
             sfxBounce();
             spawnParticles(chassis.position.x, chassis.position.y + currentLegRadius * 0.8, mCfg.color, 12);
           }
         }
-      } else if (currentMode === "legs") {
-        // 🦵 LEGS MODE: Grips ice & pushes through wind well, but gets bogged down in sticky honey!
-        strideTimerMs -= effMs * (turboActiveSec > 0 ? 1.3 : stickyActive ? 0.45 : 1.0);
-        if (strideTimerMs <= 0) {
-          strideTimerMs = mCfg.strideIntervalMs;
-          stridePhase = -stridePhase;
-          if (legContactFrames > 0 && !isDrawing) {
-            legStepCount += 1;
-            const stepMax = mCfg.speed * turboMult * stickySpeedMult * iceGripMult;
-            const nextVx = Math.min(stepMax, Math.max(chassis.velocity.x + 0.9 * stickySpeedMult, 2.2 * turboMult * stickySpeedMult * iceGripMult));
-            const nextVy = launchGraceTimer > 0 ? chassis.velocity.y : Math.max(-2.6, Math.min(chassis.velocity.y, 2.0));
-            Body.setVelocity(chassis, { x: nextVx, y: nextVy });
-            Body.applyForce(chassis, chassis.position, { x: mCfg.strideForce * turboMult * stickySpeedMult * timeScale, y: 0 });
-            sfxStep();
-            spawnParticles(chassis.position.x - 6, chassis.position.y + currentLegRadius * 0.7, mCfg.color, 4);
-          }
-        }
-        const targetAngA = stridePhase * (stickyActive ? 0.12 : 0.22);
-        const targetAngB = -stridePhase * (stickyActive ? 0.12 : 0.22);
-        const wA = Math.max(-0.07, Math.min(0.07, (targetAngA - legA.angle) * 0.14)) * timeScale;
-        const wB = legB ? Math.max(-0.07, Math.min(0.07, (targetAngB - legB.angle) * 0.14)) * timeScale : 0;
-        Body.setAngularVelocity(legA, wA);
-        if (legB) Body.setAngularVelocity(legB, wB);
-        if (legContactFrames > 0) {
-          legContactFrames -= 1;
-          if (chassis.velocity.x < mCfg.speed * turboMult * stickySpeedMult * iceGripMult) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * stickySpeedMult * timeScale, y: 0 });
-          }
-          if (chassis.velocity.y < -0.5 && launchGraceTimer <= 0) {
-            Body.setVelocity(chassis, { x: chassis.velocity.x, y: chassis.velocity.y * 0.35 });
-          }
-        }
       } else {
-        // 💥 CHAOS MODE: True corner-over-corner rolling; spiky corners grip ice nicely, but stick in honey!
-        const effSpeed = mCfg.speed * turboMult * stickySpeedMult * iceGripMult;
-        const targetW = mCfg.motorOmega * turboMult * stickyOmegaMult * iceSpinMult * timeScale;
-        Body.setAngularVelocity(legA, targetW);
-        if (legA.angularVelocity < targetW * 0.55) {
-          Body.setAngle(legA, legA.angle + targetW * 0.45);
+        // ⚙️ V20 UNIFIED 180° DUAL-MOTOR PURE RIGID-BODY CORE (Circle, △ Triangle, □ Square, 🕷️ 6-Leg Spider, 🦵 180° Long Legs, 🪝 Hook, 💥 Chaos!)
+        const pm = PURE_MOTOR_CONFIG;
+        const sk = currentShapeKind || currentMode;
+        const baseOmega = pm.omega[sk] || pm.omega.chaos;
+        const shapeGrip = pm.flatGrip[sk] || pm.flatGrip.chaos;
+        const roundMult = currentMode === "wheel" ? wheelRoundnessMult : 1.0;
+
+        // Soft proportional angular velocity motor (NEVER forces Body.setAngle into solid terrain -> 0 teleport explosions!)
+        const targetW = baseOmega * roundMult * turboMult * stickyOmegaMult * iceSpinMult * Math.max(0.62, combinedSegMult) * timeScale;
+        const maxAcc = pm.maxAngularAccel * Math.max(0.25, timeScale);
+        const curWA = Math.max(-0.14, Math.min(0.22, legA.angularVelocity));
+        const deltaWA = Math.max(-maxAcc, Math.min(maxAcc, (targetW - curWA) * pm.motorGain));
+        Body.setAngularVelocity(legA, curWA + deltaWA);
+
+        // Twin 180° Alternating Leg B (built with phaseAngle=Math.PI, so legB.angle === legA.angle keeps them EXACTLY 180° opposite!)
+        if (legB) {
+          let phaseErr = (legA.angle - legB.angle) % (Math.PI * 2);
+          if (phaseErr > Math.PI) phaseErr -= Math.PI * 2;
+          if (phaseErr < -Math.PI) phaseErr += Math.PI * 2;
+          const curWB = Math.max(-0.14, Math.min(0.22, legB.angularVelocity));
+          const targetWB = targetW + phaseErr * 0.28 * timeScale;
+          const deltaWB = Math.max(-maxAcc * 1.4, Math.min(maxAcc * 1.4, (targetWB - curWB) * 0.45));
+          Body.setAngularVelocity(legB, Math.max(-0.14, Math.min(0.22, curWB + deltaWB)));
+
+          // Step cadence SFX & subtle dust puff every half-revolution of the twin legs!
+          strideTimerMs -= effMs * Math.max(0.6, Math.abs(legA.angularVelocity) / Math.max(0.02, baseOmega));
+          if (strideTimerMs <= 0 && legContactFrames > 0 && !isDrawing) {
+            strideTimerMs = 310;
+            legStepCount += 1;
+            sfxStep();
+            spawnParticles(chassis.position.x - 6, chassis.position.y + currentLegRadius * 0.72, mCfg.color, 3);
+          }
         }
-        if (legB) Body.setAngularVelocity(legB, targetW);
+
+        // Physical ground contact propulsion proportional to real spinning angular velocity & shape geometry!
         if (legContactFrames > 0) {
           legContactFrames -= 1;
-          const actualW = Math.max(0, legA.angularVelocity);
-          const rollVx = Math.min(effSpeed, actualW * Math.max(20, currentLegRadius * (stickyActive ? 0.24 : 0.62)));
-          if (chassis.velocity.x < rollVx) {
+          const actualW = legB
+            ? Math.max(0, (legA.angularVelocity + legB.angularVelocity) * 0.5)
+            : Math.max(0, legA.angularVelocity);
+          const gripFactor = onIce
+            ? (currentMode === "wheel" ? 0.34 : shapeGrip * 0.88)
+            : stickyActive ? 0.24 : shapeGrip;
+          const effSpeed = (mCfg.speed * roundMult * turboMult * stickySpeedMult * iceGripMult * combinedSegMult) + (segExtraSpeedCap * chasePenaltyMult);
+          const rollVx = Math.min(effSpeed, actualW * Math.max(22, currentLegRadius * gripFactor) + segExtraSpeedCap * 0.72);
+          if (onIce && currentMode === "wheel") {
+            Body.setVelocity(chassis, { x: chassis.velocity.x * 0.94 + rollVx * 0.06, y: chassis.velocity.y });
+          } else if (chassis.velocity.x < rollVx) {
+            const blend = (sk === "triangle" || sk === "square") ? 0.22 : 0.30;
             Body.setVelocity(chassis, {
-              x: chassis.velocity.x * 0.72 + rollVx * 0.28,
+              x: chassis.velocity.x * (1 - blend) + rollVx * blend,
               y: chassis.velocity.y,
             });
           }
           if (chassis.velocity.x < effSpeed) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * stickySpeedMult * timeScale, y: 0 });
+            Body.applyForce(chassis, chassis.position, {
+              x: mCfg.traction * turboMult * iceGripMult * stickySpeedMult * combinedSegMult * timeScale,
+              y: 0,
+            });
           }
         }
       }
@@ -2682,8 +3381,11 @@
         }
       }
 
-      // Kid-safe guaranteed "영차!" climb boost measured by REAL horizontal progress (100% unstickable in ANY mode!)
-      if (!editingMidRace) {
+      // Kid-safe guaranteed "영차!" climb boost measured by REAL horizontal progress (disabled right at cliff gaps so non-spring doesn't get randomly catapulted!)
+      const nearCliffGap = (courseItems.cliffGaps || []).some(
+        (cg) => chassis.position.x >= cg.left - 190 && chassis.position.x <= cg.right + 40
+      );
+      if (!editingMidRace && !nearCliffGap) {
         if (chassis.position.x > lastProgressX + 18) {
           lastProgressX = chassis.position.x;
           stuckTimer = 0;
@@ -2698,6 +3400,8 @@
             sfxBounce();
           }
         }
+      } else if (nearCliffGap) {
+        stuckTimer = 0;
       }
 
       // ③ Moving platforms (kinematic smooth oscillation)
@@ -2721,6 +3425,44 @@
             vy: -1.4 - Math.random() * 1.8,
             life: 0.38, maxLife: 0.38, r: 3.2, color: "#e0f2fe",
           });
+        }
+      }
+
+      // ③ Water Swimming River (Scribble Rider Biome!): Legs/6-Leg Spider paddle briskly with big splashes; smooth Wheel slows!
+      if (hitWater && !isJumbo && !isRocket) {
+        const skW = currentShapeKind || currentMode;
+        const swimTarget = (skW === "spider" || skW === "longleg" || skW === "hook")
+          ? 2.02 * turboMult
+          : (skW === "square" || skW === "triangle")
+            ? 1.52 * turboMult
+            : currentMode === "spring"
+              ? 1.75 * turboMult
+              : 1.12 * turboMult; // Smooth wheel churns water slowly!
+        const blendedSwimVx = chassis.velocity.x * 0.72 + swimTarget * 0.28;
+        if (currentMode !== "spring") {
+          const buoyBob = Math.sin(elapsedSec * 9.5) * 0.35;
+          Body.setVelocity(chassis, {
+            x: Math.min(swimTarget * 1.08, Math.max(swimTarget * 0.72, blendedSwimVx)),
+            y: Math.min(chassis.velocity.y, buoyBob),
+          });
+        }
+        // Sparkling water droplets splashing up from spinning paddles!
+        if (Math.random() < 0.62) {
+          const waterCols = ["#38bdf8", "#7dd3fc", "#e0f2fe", "#ffffff"];
+          particles.push({
+            x: chassis.position.x - 8 + (Math.random() - 0.5) * 26,
+            y: hitWater.y - 6,
+            vx: -1.6 - Math.random() * 2.4,
+            vy: -2.2 - Math.random() * 2.8,
+            life: 0.42,
+            maxLife: 0.42,
+            r: 3.2 + Math.random() * 2.6,
+            color: waterCols[Math.floor(Math.random() * waterCols.length)],
+          });
+        }
+        if (waterSplashSfxCd <= 0 && !editingMidRace) {
+          waterSplashSfxCd = 0.44;
+          sfxSplash();
         }
       }
 
@@ -2755,7 +3497,7 @@
         });
       }
 
-      // ③ Gap cushion (틈 바닥 젤리 쿠션 — 유아용이라 빠지지 않고 퐁당 튕겨 올라옴!)
+      // ③ Gap cushion (Courses 2/3 legacy jelly cushion)
       for (const gp of courseItems.gaps) {
         if (gp.cooldown > 0) gp.cooldown -= effDt;
         if (gp.cooldown <= 0 && Math.abs(chassis.position.x - gp.x) < gp.w * 0.55 && Math.abs(chassis.position.y - gp.y) < 74) {
@@ -2767,6 +3509,52 @@
         }
       }
 
+      // ③ Segmented Cliff Gap (Course 1: Spring leaps across cleanly; non-spring drops into chasm -> kid-safe knockback!)
+      for (const cg of (courseItems.cliffGaps || [])) {
+        if (cg.cooldown > 0) cg.cooldown -= effDt;
+        if (cg.springBoostCooldown > 0) cg.springBoostCooldown -= effDt;
+
+        // Spring takeoff jump right at cliff lip!
+        if (
+          currentMode === "spring" &&
+          cg.springBoostCooldown <= 0 &&
+          chassis.position.x >= cg.left - 74 &&
+          chassis.position.x <= cg.left + 26 &&
+          chassis.position.y <= cg.lipY + 24 &&
+          (legContactFrames > 0 || chassis.velocity.y >= -1.2)
+        ) {
+          cg.springBoostCooldown = 1.1;
+          launchGraceTimer = 1.35;
+          springJumpCount += 1;
+          const bx = SEGMENT_CONFIG.gap.springJumpBoostX * (turboActiveSec > 0 ? 1.15 : 1.0);
+          const by = SEGMENT_CONFIG.gap.springJumpBoostY;
+          Body.setVelocity(chassis, { x: Math.max(chassis.velocity.x, bx), y: by });
+          if (legA) Body.setVelocity(legA, { x: Math.max(legA.velocity.x, bx), y: by });
+          sfxBounce();
+          spawnParticles(cg.left, cg.lipY - 6, "#8b5cf6", 18);
+          showSpeech(lang === "vi" ? "🌀 NHẢY QUA VỰC!!" : "🌀 스프링 대점프!!", 1.5);
+        }
+
+        // Falling down into the open cliff chasm -> kid-safe cloud catch & zero-explosion reset to takeoff ledge!
+        if (
+          cg.cooldown <= 0 &&
+          !isRocket &&
+          chassis.position.x > cg.left - 18 &&
+          chassis.position.x < cg.right + 18 &&
+          chassis.position.y > cg.lipY + SEGMENT_CONFIG.gap.cliffDropThresholdPx
+        ) {
+          cg.cooldown = 1.05;
+          gapFallCount += 1;
+          gapFallSlowSec = SEGMENT_CONFIG.gap.fallSlowSec;
+          const safeX = Math.max(120, cg.left - SEGMENT_CONFIG.gap.fallKnockbackPx);
+          safeTeleportPlayer(safeX, null, 0.3, -1.2);
+          sfxGrunt(0.9);
+          shakeTime = 0.22;
+          spawnParticles(cg.left + cg.width * 0.5, cg.lipY + 60, "#ffffff", 22);
+          showSpeech(lang === "vi" ? "💦 Rớt vực rồi! Vẽ Z nhảy qua!" : "💦 틈에 빠졌어! Z(스프링) 그려!", 2.2);
+        }
+      }
+
       if (launchGraceTimer > 0) launchGraceTimer = Math.max(0, launchGraceTimer - effDt);
 
       // Smart climb-aware anti-bounce:
@@ -2774,25 +3562,118 @@
       // - Legs cruising on flats: 0 bouncing (-1.2); climbing when slowed: -4.2
       const nonSpringUpCap = (currentMode === "chaos" || currentMode === "wheel")
         ? (chassis.velocity.x > 1.3 ? -2.0 : -4.2)
-        : (chassis.velocity.x > 1.6 ? -1.2 : -4.5);
-      const maxUpVel = currentMode === "spring" ? -(MODE_CONFIG.spring.jumpImpulse + 1.2) : nonSpringUpCap;
+        : (chassis.velocity.x > 1.6 ? -1.8 : -4.5);
+      const maxUpVel = currentMode === "spring" ? -(MODE_CONFIG.spring.jumpImpulse + 2.6) : nonSpringUpCap;
       if (launchGraceTimer <= 0 && chassis.velocity.y < maxUpVel) {
         Body.setVelocity(chassis, { x: chassis.velocity.x, y: maxUpVel });
       }
 
-      // Safety floor recovery (never fall endlessly off-screen)
-      if (chassis.position.y > 460) {
-        Body.setPosition(chassis, { x: chassis.position.x + 20, y: 210 });
-        Body.setVelocity(chassis, { x: 2.5, y: -3 });
+      // Safety floor recovery (never fall endlessly off-screen; accommodates downhill elevation y=360!)
+      if (chassis.position.y > 580) {
+        safeTeleportPlayer(chassis.position.x + 15, null, 1.5, -2.0);
       }
     }
 
     Engine.update(engine, Math.max(2, effDt * 1000));
 
-    // Keep Spring strictly upright (0 rotation) after physics step too!
+    // Strict Post-Step Cozy Kids Speed Caps per Shape Geometry (ALL shapes: silky, distinct, ZERO teleporting!)
+    if (
+      raceStarted && !raceFinished &&
+      !(activeItemType === "jumbo" && activeItemSec > 0) &&
+      !(activeItemType === "rocket" && activeItemSec > 0)
+    ) {
+      const pm = PURE_MOTOR_CONFIG;
+      const sk = currentShapeKind || currentMode;
+      const tBoost = turboActiveSec > 0 ? 1.28 : 1.0;
+      const sPen = (chaseCloud.slowSec > 0 || gapFallSlowSec > 0) ? CHASE_CLOUD_CONFIG.slowSpeedMult : 1.0;
+      let segMaxVx = null;
+      if (activeSegment && activeSegment.type === "uphill") {
+        const uCfg = SEGMENT_CONFIG.uphill;
+        if (pm.uphillMaxVx[sk] !== undefined) {
+          segMaxVx = pm.uphillMaxVx[sk] * tBoost * sPen;
+          // Ensure non-wheel corner/spider/twin-leg climbers keep steady uphill grip without sliding back!
+          if (currentMode === "wheel") {
+            const minWheelVx = (uCfg.minWheelUphillVx || 0.92) * tBoost * sPen;
+            if (legContactFrames > 0 && chassis.velocity.x < minWheelVx) {
+              const slopeTan = Math.abs(activeSegment.endY - activeSegment.startY) / Math.max(1, activeSegment.x2 - activeSegment.x1);
+              const upVx = chassis.velocity.x * 0.5 + minWheelVx * 0.5;
+              const upVy = -upVx * slopeTan - 0.1;
+              Body.setVelocity(chassis, { x: upVx, y: Math.min(chassis.velocity.y, upVy) });
+              if (legA) Body.setVelocity(legA, { x: upVx, y: Math.min(legA.velocity.y, upVy) });
+            }
+          } else if (sk === "spider" || sk === "square" || sk === "triangle") {
+            const minClimbVx = segMaxVx * 0.78;
+            if (legContactFrames > 0 && chassis.velocity.x < minClimbVx) {
+              const slopeTan = Math.abs(activeSegment.endY - activeSegment.startY) / Math.max(1, activeSegment.x2 - activeSegment.x1);
+              const upVx = chassis.velocity.x * 0.55 + minClimbVx * 0.45;
+              const upVy = -upVx * slopeTan - 0.12;
+              Body.setVelocity(chassis, { x: upVx, y: Math.min(chassis.velocity.y, upVy) });
+              if (legA) Body.setVelocity(legA, { x: upVx, y: Math.min(legA.velocity.y, upVy) });
+            }
+          }
+        }
+      } else if (activeSegment && activeSegment.type === "downhill") {
+        if (pm.downhillMaxVx[sk] !== undefined) {
+          segMaxVx = pm.downhillMaxVx[sk] * tBoost * sPen;
+          if (currentMode === "wheel" && legContactFrames > 0 && chassis.velocity.x < segMaxVx * 0.85) {
+            const smoothVx = chassis.velocity.x * 0.85 + segMaxVx * 0.15;
+            Body.setVelocity(chassis, { x: smoothVx, y: chassis.velocity.y });
+          } else if (currentMode === "legs" && legContactFrames > 0 && chassis.velocity.x < segMaxVx * 0.65) {
+            const stepDnVx = Math.max(chassis.velocity.x * 0.7 + segMaxVx * 0.3, segMaxVx * 0.6);
+            Body.setVelocity(chassis, { x: stepDnVx, y: chassis.velocity.y });
+          }
+        }
+      } else if (inWater && currentMode !== "spring") {
+        // 🌊 Scribble-Rider Water Swimming Caps: Paddling legs/6-leg spider glide fast (~120 px/s); smooth wheel slows (~64 px/s)!
+        const wCap = (sk === "spider" || sk === "longleg" || sk === "hook")
+          ? 2.08
+          : (sk === "square" || sk === "triangle")
+            ? 1.52
+            : 1.10;
+        segMaxVx = wCap * tBoost * sPen;
+      } else if (currentMode !== "spring") {
+        segMaxVx = pm.maxFlatVx * tBoost * sPen;
+      }
+      if (segMaxVx !== null && chassis.velocity.x > segMaxVx) {
+        Body.setVelocity(chassis, { x: segMaxVx, y: chassis.velocity.y });
+        if (legA && legA.velocity.x > segMaxVx) Body.setVelocity(legA, { x: segMaxVx, y: legA.velocity.y });
+        if (legB && legB.velocity.x > segMaxVx) Body.setVelocity(legB, { x: segMaxVx, y: legB.velocity.y });
+      }
+      // Hard anti-teleport velocity safety net for ALL rotating shapes (cannot ever spike > maxAntiTeleportVx!)
+      if (currentMode !== "spring" && launchGraceTimer <= 0) {
+        const hardMax = Math.min(pm.maxAntiTeleportVx * tBoost, segMaxVx ? segMaxVx * 1.15 : pm.maxAntiTeleportVx);
+        const clampedVx = Math.max(-1.4, Math.min(hardMax, chassis.velocity.x));
+        if (clampedVx !== chassis.velocity.x) {
+          Body.setVelocity(chassis, { x: clampedVx, y: chassis.velocity.y });
+          if (legA) Body.setVelocity(legA, { x: clampedVx, y: legA.velocity.y });
+          if (legB) Body.setVelocity(legB, { x: clampedVx, y: legB.velocity.y });
+        }
+      }
+    }
+
+    // Keep ONLY Spring strictly upright (0 rotation); ALL other shapes rotate freely via 180° Pure Motor with post-step governor!
     if (legA && currentMode === "spring") {
       Body.setAngle(legA, 0);
       Body.setAngularVelocity(legA, 0);
+    } else if (legA) {
+      // Post-step angular velocity governor: prevents ANY floor/wall impact from kicking thin legs into a chainsaw spin!
+      const maxSpin = 0.20 * Math.max(0.25, timeScale);
+      const minSpin = -0.10 * Math.max(0.25, timeScale);
+      if (legA.angularVelocity > maxSpin || legA.angularVelocity < minSpin) {
+        Body.setAngularVelocity(legA, Math.max(minSpin, Math.min(maxSpin, legA.angularVelocity)));
+      }
+      if (legB) {
+        if (legB.angularVelocity > maxSpin || legB.angularVelocity < minSpin) {
+          Body.setAngularVelocity(legB, Math.max(minSpin, Math.min(maxSpin, legB.angularVelocity)));
+        }
+        // Keep Leg B smoothly phase-locked within ±18° of exact 180° opposite Leg A!
+        let pErr = (legA.angle - legB.angle) % (Math.PI * 2);
+        if (pErr > Math.PI) pErr -= Math.PI * 2;
+        if (pErr < -Math.PI) pErr += Math.PI * 2;
+        if (Math.abs(pErr) > 0.30) {
+          Body.setAngularVelocity(legB, Math.max(minSpin, Math.min(maxSpin, legA.angularVelocity + pErr * 0.25)));
+        }
+      }
     }
 
     // Post-step climb-aware anti-bounce for non-spring modes (allows lumpy oval & polygon roll + step climb, 0 air hops!)
@@ -2923,11 +3804,37 @@
             else if (z.type === "stairs") obstacleMult *= r.mode === "legs" ? 1.15 : 0.78;
           }
         }
+        // Segmented Course 1 mode advantages for rivals too (uphill=legs, gap=spring, downhill=wheel!)
+        for (const seg of (courseItems.segments || [])) {
+          if (r.x >= seg.x1 && r.x <= seg.x2) {
+            if (seg.type === "uphill") {
+              obstacleMult *= r.mode === "legs" ? 1.18 : r.mode === "wheel" ? 0.68 : 0.82;
+            } else if (seg.type === "gap") {
+              obstacleMult *= r.mode === "spring" ? 1.22 : 0.74;
+            } else if (seg.type === "downhill") {
+              obstacleMult *= r.mode === "wheel" ? 1.38 : r.mode === "chaos" ? 1.12 : 0.9;
+            }
+            break;
+          }
+        }
         if (r.honeySlowSec > 0) obstacleMult *= 0.28;
         const baseSpd = (r.isGhost && r.ghostTime)
           ? ((course.finishX - 110) / Math.max(8, r.ghostTime))
           : (course.rivalSpeed * modeMult * r.paceBias);
-        const rivalSpd = r.stunSec > 0 ? 0 : baseSpd * obstacleMult;
+        // 🔥 V19 Tight Pack-Racing Rubber-Banding (keeps AI rivals visibly fighting right beside you; Ghost stays 100% pure!)
+        let packMult = 1.0;
+        const pCfg = RIVAL_CONFIG.packRacing;
+        if (!r.isGhost && pCfg && pCfg.enabled && chassis.position.x < course.finishX * pCfg.disableFinalPct) {
+          const gapBehind = chassis.position.x - r.x; // >0 means rival is behind player
+          if (gapBehind > pCfg.catchUpGapPx) {
+            const extra = Math.min(1, (gapBehind - pCfg.catchUpGapPx) / 340);
+            packMult = 1.0 + extra * (pCfg.maxCatchUpMult - 1.0);
+          } else if (gapBehind < -pCfg.easeAheadGapPx) {
+            const extra = Math.min(1, (-gapBehind - pCfg.easeAheadGapPx) / 340);
+            packMult = 1.0 - extra * (1.0 - pCfg.minEaseMult);
+          }
+        }
+        const rivalSpd = r.stunSec > 0 ? 0 : baseSpd * obstacleMult * packMult;
         r.x = Math.min(course.finishX + 40, r.x + rivalSpd * effDt);
         if (r.finishTime === null && r.x >= course.finishX) {
           r.finishTime = elapsedSec;
@@ -2955,6 +3862,72 @@
       }
     }
 
+    // ③ Behind-the-player Chase Storm Cloud (Course 1 segmented tension — kid-safe, NEVER game over!)
+    if (raceStarted && !raceFinished && chaseCloud.active) {
+      const dist = chassis.position.x - chaseCloud.x;
+      if (elapsedSec >= CHASE_CLOUD_CONFIG.graceSec) {
+        chaseCloud.surging = segmentLingerSec >= CHASE_CLOUD_CONFIG.lingerTriggerSec;
+        const spd = chaseCloud.surging
+          ? CHASE_CLOUD_CONFIG.lingerSurgeSpeedPxSec
+          : CHASE_CLOUD_CONFIG.baseSpeedPxSec;
+        chaseCloud.x += spd * effDt;
+        // Keep cloud within maxBehindPx so player always feels gentle visual pressure from behind
+        const minCloudX = chassis.position.x - CHASE_CLOUD_CONFIG.maxBehindPx;
+        if (chaseCloud.x < minCloudX) chaseCloud.x = minCloudX;
+      } else {
+        chaseCloud.surging = false;
+        chaseCloud.x = Math.max(chaseCloud.x, chassis.position.x - CHASE_CLOUD_CONFIG.startOffsetX);
+      }
+      const targetCloudY = sampleTerrainY(Math.max(40, chaseCloud.x)) - 76 + Math.sin(elapsedSec * 4.2) * 8;
+      chaseCloud.y += (targetCloudY - chaseCloud.y) * 0.12;
+
+      const invincible = (activeItemType === "jumbo" || activeItemType === "rocket") && activeItemSec > 0;
+      if (!invincible && chaseCloud.hitCooldownSec <= 0 && (chassis.position.x - chaseCloud.x) <= CHASE_CLOUD_CONFIG.catchDistancePx) {
+        chaseCloud.hitCount += 1;
+        chaseCloud.slowSec = CHASE_CLOUD_CONFIG.slowSec;
+        chaseCloud.hitCooldownSec = CHASE_CLOUD_CONFIG.hitCooldownSec;
+        // Gentle kid-safe push-back (zero-explosion reset, clamped away from cliff chasms!)
+        let pushX = Math.max(85, chassis.position.x - CHASE_CLOUD_CONFIG.pushBackPx);
+        for (const cg of (courseItems.cliffGaps || [])) {
+          if (pushX > cg.left - 24 && pushX < cg.right + 24) pushX = Math.max(85, cg.left - 44);
+        }
+        safeTeleportPlayer(pushX, null, 0.2, -1.0);
+        const pushY = chassis.position.y;
+        // Retreat cloud after booping so player has room to recover cleanly!
+        chaseCloud.x = pushX - CHASE_CLOUD_CONFIG.retreatAfterHitPx;
+        segmentLingerSec = 0;
+        sfxThunder();
+        shakeTime = 0.24;
+        spawnParticles(pushX, pushY, "#a855f7", 20);
+        spawnParticles(pushX, pushY - 12, "#fde047", 12);
+        showSpeech(lang === "vi" ? "🌩️ Bị mây đen đuổi kịp rồi!!" : "🌩️ 먹구름에 잡혔다! 얼른 가자!", 2.0);
+      }
+
+      // Update ultra-concise live Segment HUD pill (zero sky clutter!)
+      if (segmentHud) {
+        if (activeSegment) {
+          const cloudClose = (chassis.position.x - chaseCloud.x) < 155;
+          segmentHud.hidden = false;
+          segmentHud.classList.toggle("is-gap", activeSegment.type === "gap" && !cloudClose);
+          segmentHud.classList.toggle("is-downhill", activeSegment.type === "downhill" && !cloudClose);
+          segmentHud.classList.toggle("is-danger", cloudClose);
+          if (cloudClose) {
+            segmentHud.textContent = lang === "vi" ? "🌩️ Mây sát nút!" : "🌩️ 먹구름 코앞!";
+          } else if (activeSegment.type === "uphill") {
+            segmentHud.textContent = lang === "vi" ? "⛰️ Lên dốc · Chân dài" : "⛰️ 오르막 · 긴 다리";
+          } else if (activeSegment.type === "gap") {
+            segmentHud.textContent = lang === "vi" ? "🕳️ Vực · Lò xo!" : "🕳️ 절벽 · 스프링!";
+          } else {
+            segmentHud.textContent = lang === "vi" ? "🎢 Xuống dốc · Bánh xe" : "🎢 내리막 · 바퀴!";
+          }
+        } else {
+          segmentHud.hidden = true;
+        }
+      }
+    } else if (segmentHud) {
+      segmentHud.hidden = true;
+    }
+
     // Particles & camera shake
     for (let i = particles.length - 1; i >= 0; i -= 1) {
       const p = particles[i];
@@ -2966,7 +3939,7 @@
     }
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dtSec);
 
-    // Smooth Cinema Camera Zoom & Tracking (character BIG & crystal clear on both mobile & desktop!)
+    // Smooth Cinema Camera Zoom & Tracking (widened Y range for real 220px uphill / 240px downhill elevation!)
     syncStageCanvasSize();
     const targetZoom = getTargetCameraZoom();
     currentZoom += (targetZoom - currentZoom) * CAMERA_CONFIG.zoomLerp;
@@ -2974,7 +3947,7 @@
     const viewWorldH = stageH / currentZoom;
     const anchorYRatio = stageH > stageW * 1.15 ? CAMERA_CONFIG.portraitAnchorYRatio : CAMERA_CONFIG.playerAnchorYRatio;
     const targetCamX = Math.max(-20, chassis.position.x - viewWorldW * CAMERA_CONFIG.playerAnchorXRatio);
-    const targetCamY = Math.max(-240, Math.min(85, chassis.position.y - viewWorldH * anchorYRatio));
+    const targetCamY = Math.max(-360, Math.min(180, chassis.position.y - viewWorldH * anchorYRatio));
     camX += (targetCamX - camX) * 0.16;
     camY += (targetCamY - camY) * 0.22;
 
@@ -2999,32 +3972,110 @@
       isBehind = playerRank > 1;
       finalSpurtActive = Math.max(chassis.position.x, leaderX) >= course.finishX * 0.78;
 
-      // 4-Dragon Overtake / Overtaken rank-change drama!
-      if (elapsedSec > 1.2 && playerRank !== prevPlayerRank) {
+      // ③ 4-Dragon Overtake / Overtaken 1s Comic Cut-In + Rank Pop Drama!
+      if (overtakeCutin.timer > 0) {
+        overtakeCutin.timer = Math.max(0, overtakeCutin.timer - dtSec);
+        if (overtakeCutin.timer <= 0 && overtakeCutinEl) overtakeCutinEl.hidden = true;
+      }
+      if (elapsedSec > 0.9 && playerRank !== prevPlayerRank) {
+        // Find the rival closest to player right at the overtake moment for personalized callout!
+        let nearestRival = null;
+        let nearestD = Infinity;
+        for (const r of rivals) {
+          const d = Math.abs(r.x - chassis.position.x);
+          if (d < nearestD) { nearestD = d; nearestRival = r; }
+        }
         if (playerRank > prevPlayerRank) {
           sfxOvertaken();
-          speechBubble = {
-            text: lang === "vi"
-              ? `😱 Xuống hạng ${playerRank}! Bấm cổ vũ!`
-              : lang === "ko"
-                ? `😱 ${playerRank}등으로 밀렸다!! 응원 탭!`
-                : `😱 ${playerRank}등! 추월당했다!! · Hạng ${playerRank}!`,
-            timer: 2.0,
-          };
+          triggerOvertakeCutin(false, nearestRival ? nearestRival.id : null);
         } else {
           sfxOvertake();
-          spawnParticles(chassis.position.x, chassis.position.y - 22, "#fde047", 18);
-          speechBubble = {
-            text: lang === "vi"
-              ? `🔥 Lên hạng ${playerRank} rồi!!`
-              : lang === "ko"
-                ? `🔥 역전!! ${playerRank}등 탈환!!`
-                : `🔥 ${playerRank}등 탈환!! · Lên hạng ${playerRank}!`,
-            timer: 2.0,
-          };
+          triggerOvertakeCutin(true, nearestRival ? nearestRival.id : null);
+          spawnParticles(chassis.position.x, chassis.position.y - 22, "#fde047", 20);
         }
         prevPlayerRank = playerRank;
       }
+
+      // ① Compute Left/Right Proximity Edge Radar (only when rival is near/off screen edge so never covers side-by-side characters!)
+      let closestBehind = null;
+      let behindDist = Infinity;
+      let closestAhead = null;
+      let aheadDist = Infinity;
+      const px = chassis.position.x;
+      const minEdgeBehindPx = Math.max(72, (stageW / Math.max(0.75, currentZoom)) * 0.24);
+      const minEdgeAheadPx = Math.max(120, (stageW / Math.max(0.75, currentZoom)) * 0.56);
+      for (const r of rivals) {
+        const diff = px - r.x; // >0 means rival is behind player
+        if (diff >= minEdgeBehindPx && diff <= HUD_IMPACT_CONFIG.rivalBehindAlertPx && diff < behindDist) {
+          behindDist = diff;
+          closestBehind = { id: r.id, distPx: Math.round(diff), meters: Math.max(1, Math.round(diff / 28)), danger: diff <= HUD_IMPACT_CONFIG.rivalBehindDangerPx };
+        } else if (diff <= -minEdgeAheadPx && -diff <= HUD_IMPACT_CONFIG.rivalAheadTargetPx && -diff < aheadDist) {
+          aheadDist = -diff;
+          closestAhead = { id: r.id, distPx: Math.round(-diff), meters: Math.max(1, Math.round(-diff / 28)) };
+        }
+      }
+      const cDist = chaseCloud.active ? Math.round(px - chaseCloud.x) : null;
+      edgeRadarState = {
+        behindRival: closestBehind,
+        aheadRival: closestAhead,
+        cloudDistPx: (cDist !== null && cDist > 24 && cDist <= HUD_IMPACT_CONFIG.cloudAlertPx) ? cDist : null,
+      };
+
+      // ④ Compute Upcoming Segment / Cliff Telegraph + Live Draw Pad Pulse + Speed Lines!
+      activeTelegraph = null;
+      for (const cg of (courseItems.cliffGaps || [])) {
+        const toLip = cg.left - px;
+        if (toLip >= HUD_IMPACT_CONFIG.cliffTelegraphEndPx && toLip <= HUD_IMPACT_CONFIG.cliffTelegraphStartPx && currentMode !== "spring") {
+          activeTelegraph = {
+            type: "gap",
+            preset: "zigzag",
+            text: lang === "vi" ? "⚠️ Sắp tới vực! Vẽ Z (hoặc bấm ⚡)" : "⚠️ 곧 절벽! Z 그려! (또는 탭⚡)",
+          };
+          break;
+        }
+      }
+      if (!activeTelegraph && activeSegment && activeSegment.type === "downhill" && currentMode !== "wheel") {
+        activeTelegraph = {
+          type: "downhill",
+          preset: "wheel",
+          text: lang === "vi" ? "🎢 Xuống dốc! Vẽ O (hoặc bấm ⭕)" : "🎢 내리막! O 그려! (또는 탭⭕)",
+        };
+      }
+      if (
+        !activeTelegraph &&
+        activeSegment &&
+        activeSegment.type === "uphill" &&
+        currentMode !== "legs" &&
+        cDist !== null &&
+        cDist <= HUD_IMPACT_CONFIG.uphillCloudTelegraphPx
+      ) {
+        activeTelegraph = {
+          type: "uphill",
+          preset: "hook",
+          text: lang === "vi" ? "🌩️ Mây sát nút! Vẽ chân dài!" : "🌩️ 먹구름! 긴 다리 그려!",
+        };
+      }
+      if (telegraphBannerEl) {
+        if (activeTelegraph && !isDrawing) {
+          telegraphBannerEl.textContent = activeTelegraph.text;
+          telegraphBannerEl.hidden = false;
+        } else {
+          telegraphBannerEl.hidden = true;
+        }
+      }
+      const padBoxEl = document.querySelector(".draw-pad-box");
+      if (padBoxEl) {
+        padBoxEl.classList.toggle("is-telegraph", Boolean(activeTelegraph && !isDrawing));
+      }
+      if (btnSwapLeg) {
+        btnSwapLeg.classList.toggle("is-urgent", Boolean(activeTelegraph && !isDrawing));
+      }
+      speedLinesActive = Boolean(
+        turboActiveSec > 0 ||
+        (activeItemType === "rocket" && activeItemSec > 0) ||
+        (activeItemType === "jumbo" && activeItemSec > 0) ||
+        chassis.velocity.x >= HUD_IMPACT_CONFIG.speedLineMinVx
+      );
 
       // Dramatic subtle heartbeat when trailing in the final 35%!
       if (isBehind && Math.max(chassis.position.x, leaderX) >= course.finishX * 0.65) {
@@ -3041,6 +4092,10 @@
         rankHud.hidden = false;
         rankHud.classList.toggle("is-behind", isBehind && turboActiveSec <= 0);
         rankHud.classList.toggle("is-turbo", turboActiveSec > 0);
+        rankHud.classList.toggle("rank-1", playerRank === 1);
+        rankHud.classList.toggle("rank-2", playerRank === 2);
+        rankHud.classList.toggle("rank-3", playerRank === 3);
+        rankHud.classList.toggle("rank-4", playerRank >= 4);
         if (turboActiveSec > 0) {
           rankBadge.textContent = lang === "vi" ? `🔥 TĂNG TỐC (#${playerRank})` : `🔥 터보! (${playerRank}등)`;
         } else if (playerRank === 1) {
@@ -3067,6 +4122,12 @@
       if (tensionVignette) tensionVignette.hidden = true;
       if (spurtBadge) spurtBadge.hidden = true;
       if (rankHud) rankHud.hidden = true;
+      if (overtakeCutinEl) overtakeCutinEl.hidden = true;
+      if (telegraphBannerEl) telegraphBannerEl.hidden = true;
+      const finPadBox = document.querySelector(".draw-pad-box");
+      if (finPadBox) finPadBox.classList.remove("is-telegraph");
+      if (btnSwapLeg) btnSwapLeg.classList.remove("is-urgent");
+      speedLinesActive = false;
     }
 
     // Update 1st-place fireworks & tumbling rainbow confetti shower!
@@ -3198,7 +4259,11 @@
   }
 
   function sampleTerrainY(x) {
-    let bestY = 300;
+    // Keep cliff chasm surface reference aligned to lip height for scenery/rivals/cloud
+    for (const cg of (courseItems.cliffGaps || [])) {
+      if (x > cg.left && x < cg.right) return cg.lipY;
+    }
+    let bestY = COURSES[courseIdx] ? (COURSES[courseIdx].floorY || 320) : 300;
     for (const v of staticVisuals) {
       if (v.type === "slope" && x >= v.x1 && x <= v.x2) {
         const t = (x - v.x1) / Math.max(1, v.x2 - v.x1);
@@ -3237,12 +4302,10 @@
       spawnWinFirework(stageW * 0.25, 95);
       spawnWinFirework(stageW * 0.75, 85);
       sfxWin();
-      speakVoice("win");
     } else {
       winStreak = 0;
       spawnParticles(chassis.position.x, chassis.position.y - 20, "#94a3b8", 20);
       sfxLose();
-      speakVoice("lose");
     }
 
     if (winStreakPill) {
@@ -3334,321 +4397,398 @@
 
   function renderRichBackground(W, H, course, horizonY = H) {
     const nowSec = performance.now() * 0.001;
-    const baseY = Math.max(H * 0.56, Math.min(H, horizonY));
-    // 1) Rich multi-stop sky gradient
-    const sky = rctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, course.skyTop);
-    sky.addColorStop(0.62, course.skyBot);
-    sky.addColorStop(1, "#ffffff");
+    const baseY = Math.max(H * 0.48, Math.min(H * 0.78, horizonY));
+    const oceanTopY = Math.min(H - 60, Math.max(H * 0.56, baseY - 12));
+
+    // 1) Radiant Voodoo / Nintendo Sky-World Multi-Stop Gradient
+    const sky = rctx.createLinearGradient(0, 0, 0, oceanTopY + 30);
+    if (course.id === "rainbow") {
+      sky.addColorStop(0, "#38bdf8");
+      sky.addColorStop(0.45, "#7dd3fc");
+      sky.addColorStop(0.82, "#e0f2fe");
+      sky.addColorStop(1, "#fef9c3");
+    } else if (course.id === "donut") {
+      sky.addColorStop(0, "#f472b6");
+      sky.addColorStop(0.45, "#fbcfe8");
+      sky.addColorStop(0.84, "#fef3c7");
+      sky.addColorStop(1, "#fffbeb");
+    } else {
+      sky.addColorStop(0, "#4f46e5");
+      sky.addColorStop(0.45, "#818cf8");
+      sky.addColorStop(0.82, "#e0e7ff");
+      sky.addColorStop(1, "#fde68a");
+    }
     rctx.fillStyle = sky;
     rctx.fillRect(0, 0, W, H);
 
     rctx.save();
-    if (course.id === "rainbow") {
-      // Rotating happy sun in upper-right sky
-      const sunX = W - 76;
-      const sunY = 62;
+    // 2) Glowing Sun / Moon + Soft Rotating Volumetric Sunbeams
+    const sunX = W - 78;
+    const sunY = 66;
+    const sunGlow = rctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 130);
+    sunGlow.addColorStop(0, "rgba(254, 249, 195, 0.92)");
+    sunGlow.addColorStop(0.35, "rgba(254, 240, 138, 0.38)");
+    sunGlow.addColorStop(1, "rgba(254, 240, 138, 0)");
+    rctx.fillStyle = sunGlow;
+    rctx.beginPath();
+    rctx.arc(sunX, sunY, 130, 0, Math.PI * 2);
+    rctx.fill();
+
+    if (course.id !== "legend") {
       rctx.save();
       rctx.translate(sunX, sunY);
-      rctx.rotate(nowSec * 0.25);
-      rctx.strokeStyle = "rgba(254, 240, 138, 0.75)";
-      rctx.lineWidth = 4;
-      rctx.lineCap = "round";
-      for (let i = 0; i < 10; i += 1) {
-        const a = (Math.PI * 2 * i) / 10;
+      rctx.rotate(nowSec * 0.12);
+      rctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      for (let i = 0; i < 8; i += 1) {
+        rctx.rotate(Math.PI / 4);
         rctx.beginPath();
-        rctx.moveTo(Math.cos(a) * 28, Math.sin(a) * 28);
-        rctx.lineTo(Math.cos(a) * 40, Math.sin(a) * 40);
-        rctx.stroke();
+        rctx.moveTo(0, 0);
+        rctx.lineTo(-14, -155);
+        rctx.lineTo(14, -155);
+        rctx.closePath();
+        rctx.fill();
       }
       rctx.restore();
-      rctx.fillStyle = "#fde047";
-      rctx.beginPath();
-      rctx.arc(sunX, sunY, 22, 0, Math.PI * 2);
-      rctx.fill();
-
-      // Giant soft 6-band pastel rainbow arch (slow parallax, anchored cleanly to horizon!)
-      const rbX = ((270 - camX * 0.06) % (W + 460) + (W + 460)) % (W + 460) - 180;
-      const rbColors = ["#fda4af", "#fdba74", "#fde047", "#86efac", "#7dd3fc", "#c4b5fd"];
-      const rbRadius = Math.max(210, Math.min(340, baseY * 0.72));
-      rctx.save();
-      rctx.globalAlpha = 0.42;
-      rbColors.forEach((col, idx) => {
-        rctx.strokeStyle = col;
-        rctx.lineWidth = 10;
-        rctx.beginPath();
-        rctx.arc(rbX, baseY - 12, rbRadius - idx * 10, Math.PI, 0);
-        rctx.stroke();
-      });
-      rctx.restore();
-
-      // Floating colorful hot-air balloons
-      const balloonCols = ["#f43f5e", "#f59e0b", "#38bdf8", "#a855f7"];
-      const balloonCount = Math.max(4, Math.ceil(W / 200) + 1);
-      for (let i = 0; i < balloonCount; i += 1) {
-        const bx = ((i * 210 + 90 - camX * 0.12) % (W + 240) + (W + 240)) % (W + 240) - 80;
-        const by = 68 + (i % 2) * 38 + Math.sin(nowSec * 1.4 + i * 2) * 6;
-        rctx.fillStyle = balloonCols[i % balloonCols.length];
-        rctx.beginPath();
-        rctx.arc(bx, by, 16, 0, Math.PI * 2);
-        rctx.fill();
-        rctx.fillStyle = "rgba(255,255,255,0.35)";
-        rctx.beginPath();
-        rctx.arc(bx - 4, by - 4, 6, 0, Math.PI * 2);
-        rctx.fill();
-        rctx.strokeStyle = "#92400e";
-        rctx.lineWidth = 1.4;
-        rctx.beginPath();
-        rctx.moveTo(bx - 5, by + 15); rctx.lineTo(bx - 3, by + 23);
-        rctx.moveTo(bx + 5, by + 15); rctx.lineTo(bx + 3, by + 23);
-        rctx.stroke();
-        rctx.fillStyle = "#b45309";
-        rctx.fillRect(bx - 5, by + 22, 10, 6);
-      }
-    } else if (course.id === "donut") {
-      // Twinkling candy sprinkles in sky
-      const sprCols = ["#f472b6", "#fbbf24", "#34d399", "#38bdf8", "#ffffff"];
-      const sprCount = Math.max(18, Math.ceil(W / 32));
-      for (let i = 0; i < sprCount; i += 1) {
-        const sx = ((i * 93 - camX * 0.08) % (W + 60) + (W + 60)) % (W + 60) - 20;
-        const sy = 26 + ((i * 47) % Math.max(140, Math.round(baseY * 0.55)));
-        rctx.save();
-        rctx.translate(sx, sy);
-        rctx.rotate(i * 0.8 + nowSec * 0.4);
-        rctx.fillStyle = sprCols[i % sprCols.length];
-        rctx.globalAlpha = 0.65;
-        rctx.fillRect(-4, -1.6, 8, 3.2);
-        rctx.restore();
-      }
-      // Floating pastel donuts in far sky
-      const icingCols = ["#f472b6", "#fb923c", "#a78bfa"];
-      const donutCount = Math.max(3, Math.ceil(W / 240) + 1);
-      for (let i = 0; i < donutCount; i += 1) {
-        const dx = ((i * 250 + 110 - camX * 0.1) % (W + 260) + (W + 260)) % (W + 260) - 80;
-        const dy = 74 + (i % 2) * 38 + Math.sin(nowSec * 1.3 + i) * 5;
-        rctx.fillStyle = "#f59e0b";
-        rctx.beginPath(); rctx.arc(dx, dy, 22, 0, Math.PI * 2); rctx.fill();
-        rctx.fillStyle = icingCols[i % icingCols.length];
-        rctx.beginPath(); rctx.arc(dx, dy, 18, 0, Math.PI * 2); rctx.fill();
-        rctx.fillStyle = course.skyBot;
-        rctx.beginPath(); rctx.arc(dx, dy, 7, 0, Math.PI * 2); rctx.fill();
-      }
-    } else {
-      // Legend Course: Golden crescent moon + twinkling stars + fairytale castle silhouettes!
       rctx.fillStyle = "#fef08a";
-      rctx.beginPath(); rctx.arc(W - 76, 56, 22, 0, Math.PI * 2); rctx.fill();
-      rctx.fillStyle = course.skyTop;
-      rctx.beginPath(); rctx.arc(W - 67, 50, 19, 0, Math.PI * 2); rctx.fill();
-
-      const starCount = Math.max(24, Math.ceil(W / 24));
+      rctx.beginPath();
+      rctx.arc(sunX, sunY, 24, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.fillStyle = "#ffffff";
+      rctx.globalAlpha = 0.65;
+      rctx.beginPath();
+      rctx.arc(sunX - 5, sunY - 5, 11, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.globalAlpha = 1;
+    } else {
+      // Royal Crescent Moon + Twinkling Stars
+      rctx.fillStyle = "#fef08a";
+      rctx.beginPath(); rctx.arc(sunX, sunY, 24, 0, Math.PI * 2); rctx.fill();
+      rctx.fillStyle = "#4f46e5";
+      rctx.beginPath(); rctx.arc(sunX + 9, sunY - 6, 20, 0, Math.PI * 2); rctx.fill();
+      const starCount = Math.max(24, Math.ceil(W / 28));
       for (let i = 0; i < starCount; i += 1) {
-        const sx = ((i * 89 - camX * 0.05) % (W + 40) + (W + 40)) % (W + 40) - 10;
-        const sy = 18 + ((i * 53) % Math.max(135, Math.round(baseY * 0.55)));
-        const tw = 0.4 + 0.6 * Math.abs(Math.sin(nowSec * 2.2 + i));
+        const sx = ((i * 89 - camX * 0.04) % (W + 40) + (W + 40)) % (W + 40) - 10;
+        const sy = 18 + ((i * 53) % Math.max(120, Math.round(oceanTopY * 0.52)));
+        const tw = 0.35 + 0.65 * Math.abs(Math.sin(nowSec * 2.2 + i));
         rctx.fillStyle = `rgba(254, 249, 195, ${tw.toFixed(2)})`;
         rctx.beginPath(); rctx.arc(sx, sy, 1.5 + (i % 3) * 0.8, 0, Math.PI * 2); rctx.fill();
       }
-      // Distant fairytale castles anchored cleanly to horizon
-      const castleCount = Math.max(3, Math.ceil(W / 280) + 1);
-      for (let i = 0; i < castleCount; i += 1) {
-        const cx = ((i * 290 + 130 - camX * 0.16) % (W + 320) + (W + 320)) % (W + 320) - 110;
-        rctx.fillStyle = "rgba(109, 40, 217, 0.24)";
-        rctx.fillRect(cx - 28, baseY - 145, 56, 75);
-        rctx.fillRect(cx - 38, baseY - 170, 18, 100);
-        rctx.fillRect(cx + 20, baseY - 170, 18, 100);
-        rctx.fillRect(cx - 10, baseY - 195, 20, 125);
-        rctx.fillStyle = "rgba(245, 158, 11, 0.45)";
-        // Spire roofs
-        for (const [rx, ry, rw] of [[cx - 29, baseY - 170, 12], [cx + 29, baseY - 170, 12], [cx, baseY - 195, 14]]) {
-          rctx.beginPath();
-          rctx.moveTo(rx - rw, ry);
-          rctx.lineTo(rx, ry - 26);
-          rctx.lineTo(rx + rw, ry);
-          rctx.closePath();
-          rctx.fill();
-        }
-      }
     }
 
-    // 2) Fluffy multi-puff parallax clouds (all 3 courses)
-    rctx.fillStyle = "rgba(255,255,255,0.82)";
-    const cloudCount = Math.max(6, Math.ceil((W + 240) / 195) + 1);
-    for (let i = 0; i < cloudCount; i += 1) {
-      const cx = ((i * 195 - camX * 0.2) % (W + 240) + (W + 240)) % (W + 240) - 90;
-      const cy = 36 + (i % 3) * 38;
+    // Soft pastel rainbow arch on Rainbow Sky-World
+    if (course.id === "rainbow") {
+      const rbX = ((260 - camX * 0.04) % (W + 480) + (W + 480)) % (W + 480) - 180;
+      const rbColors = ["#fda4af", "#fdba74", "#fde047", "#86efac", "#7dd3fc", "#c4b5fd"];
+      const rbRadius = Math.max(190, Math.min(310, oceanTopY * 0.72));
+      rctx.save();
+      rctx.globalAlpha = 0.34;
+      rbColors.forEach((col, idx) => {
+        rctx.strokeStyle = col;
+        rctx.lineWidth = 9;
+        rctx.beginPath();
+        rctx.arc(rbX, oceanTopY + 12, rbRadius - idx * 9, Math.PI, 0);
+        rctx.stroke();
+      });
+      rctx.restore();
+    }
+
+    // 3) Far Parallax (0.06x): Crisp Low-Poly 3D Faceted Snow-Capped Mountains (Lit & Shaded Halves!)
+    const mtnSpan = W + 380;
+    const mtnCount = Math.max(5, Math.ceil(mtnSpan / 220) + 1);
+    const mtnLight = course.id === "rainbow" ? "#93c5fd" : course.id === "donut" ? "#f9a8d4" : "#a5b4fc";
+    const mtnDark = course.id === "rainbow" ? "#60a5fa" : course.id === "donut" ? "#f472b6" : "#6366f1";
+    const mtnSnow = course.id === "donut" ? "#fff1f2" : "#ffffff";
+    for (let i = 0; i < mtnCount; i += 1) {
+      const mx = ((i * 220 - camX * 0.06) % mtnSpan + mtnSpan) % mtnSpan - 120;
+      const mh = 115 + (i % 3) * 42;
+      const mw = 135 + (i % 2) * 38;
+      const peakY = oceanTopY - mh;
+      // Left sunlit facet
+      rctx.fillStyle = mtnLight;
       rctx.beginPath();
-      rctx.arc(cx, cy, 19, 0, Math.PI * 2);
-      rctx.arc(cx + 20, cy - 7, 25, 0, Math.PI * 2);
-      rctx.arc(cx + 44, cy, 18, 0, Math.PI * 2);
+      rctx.moveTo(mx - mw, oceanTopY + 6);
+      rctx.lineTo(mx, peakY);
+      rctx.lineTo(mx + mw * 0.12, oceanTopY + 6);
+      rctx.closePath();
+      rctx.fill();
+      // Right shaded facet
+      rctx.fillStyle = mtnDark;
+      rctx.beginPath();
+      rctx.moveTo(mx, peakY);
+      rctx.lineTo(mx + mw, oceanTopY + 6);
+      rctx.lineTo(mx + mw * 0.12, oceanTopY + 6);
+      rctx.closePath();
+      rctx.fill();
+      // Crisp snow/frosting cap
+      const capH = mh * 0.32;
+      rctx.fillStyle = mtnSnow;
+      rctx.beginPath();
+      rctx.moveTo(mx, peakY);
+      rctx.lineTo(mx - mw * 0.32, peakY + capH);
+      rctx.lineTo(mx - mw * 0.10, peakY + capH * 0.78);
+      rctx.lineTo(mx + mw * 0.06, peakY + capH * 1.05);
+      rctx.lineTo(mx + mw * 0.32, peakY + capH);
+      rctx.closePath();
       rctx.fill();
     }
 
-    // 3) Back layered rolling hills (0.28x parallax) + themed hilltop landmarks anchored cleanly behind road!
-    const backHillCol = course.id === "rainbow" ? "#86efac" : course.id === "donut" ? "#f9a8d4" : "#c4b5fd";
-    const frontHillCol = course.id === "rainbow" ? "#4ade80" : course.id === "donut" ? "#f472b6" : "#a78bfa";
-    const hillSpan = W + 300;
-    const hillCount = Math.max(6, Math.ceil(hillSpan / 220) + 1);
-    rctx.fillStyle = backHillCol;
-    for (let i = 0; i < hillCount; i += 1) {
-      const hx = ((i * 220 - camX * 0.28) % hillSpan + hillSpan) % hillSpan - 110;
+    // 4) Floating 2.5D Sky-Islands with Hanging Waterfalls & Landmarks (0.11x parallax — iconic Scribble Rider depth!)
+    const islStep = 440;
+    const islCount = Math.max(2, Math.ceil((W + 460) / islStep));
+    const islSpan = islCount * islStep;
+    for (let i = 0; i < islCount; i += 1) {
+      const ix = ((i * islStep + 140 - camX * 0.11) % islSpan + islSpan) % islSpan - 120;
+      const iy = Math.max(92, oceanTopY - 122 - (i % 2) * 38) + Math.sin(nowSec * 1.1 + i * 2.1) * 5;
+      // Faceted tapered underside rock
+      rctx.fillStyle = course.id === "donut" ? "#d97706" : course.id === "legend" ? "#5b21b6" : "#b45309";
       rctx.beginPath();
-      rctx.arc(hx, baseY + 28, 138, Math.PI, 0);
+      rctx.moveTo(ix - 42, iy);
+      rctx.lineTo(ix + 42, iy);
+      rctx.lineTo(ix + 14, iy + 36);
+      rctx.lineTo(ix - 8, iy + 44);
+      rctx.closePath();
       rctx.fill();
-
-      // Cute landmark perched on every 2nd hill!
+      rctx.fillStyle = course.id === "donut" ? "#f59e0b" : course.id === "legend" ? "#7c3aed" : "#d97706";
+      rctx.beginPath();
+      rctx.moveTo(ix - 42, iy);
+      rctx.lineTo(ix + 2, iy);
+      rctx.lineTo(ix - 8, iy + 44);
+      rctx.closePath();
+      rctx.fill();
+      // Shimmering waterfall ribbon spilling off the floating island!
       if (i % 2 === 0) {
-        const ly = baseY - 106;
-        if (course.id === "rainbow") {
-          // Turning fairytale windmill!
-          rctx.fillStyle = "#fef3c7";
-          rctx.fillRect(hx - 7, ly - 24, 14, 28);
-          rctx.fillStyle = "#ef4444";
-          rctx.beginPath(); rctx.arc(hx, ly - 24, 8, Math.PI, 0); rctx.fill();
-          rctx.save();
-          rctx.translate(hx, ly - 22);
-          rctx.rotate(nowSec * 1.1 + i);
-          rctx.strokeStyle = "#92400e";
-          rctx.lineWidth = 2.6;
-          for (let b = 0; b < 4; b += 1) {
-            rctx.rotate(Math.PI / 2);
-            rctx.beginPath(); rctx.moveTo(0, 0); rctx.lineTo(0, -18); rctx.stroke();
-            rctx.fillStyle = "rgba(255,255,255,0.9)";
-            rctx.fillRect(1, -17, 5, 11);
-          }
-          rctx.restore();
-        } else if (course.id === "donut") {
-          // Giant pastel swirl lollipop!
-          rctx.strokeStyle = "#ffffff";
-          rctx.lineWidth = 3;
-          rctx.beginPath(); rctx.moveTo(hx, ly + 4); rctx.lineTo(hx, ly - 26); rctx.stroke();
-          rctx.fillStyle = i % 4 === 0 ? "#fb7185" : "#38bdf8";
-          rctx.beginPath(); rctx.arc(hx, ly - 32, 13, 0, Math.PI * 2); rctx.fill();
-          rctx.strokeStyle = "#ffffff";
-          rctx.lineWidth = 2;
-          rctx.beginPath(); rctx.arc(hx, ly - 32, 7, 0, Math.PI * 1.6); rctx.stroke();
-        } else {
-          // Glowing crystal spire!
-          rctx.fillStyle = "#fde047";
-          rctx.beginPath();
-          rctx.moveTo(hx - 7, ly + 4); rctx.lineTo(hx, ly - 28); rctx.lineTo(hx + 7, ly + 4);
-          rctx.closePath(); rctx.fill();
-        }
-        rctx.fillStyle = backHillCol;
+        const wfGrad = rctx.createLinearGradient(0, iy, 0, iy + 86);
+        wfGrad.addColorStop(0, "rgba(125, 211, 252, 0.85)");
+        wfGrad.addColorStop(1, "rgba(224, 242, 254, 0)");
+        rctx.fillStyle = wfGrad;
+        rctx.fillRect(ix + 12, iy + 2, 10, 84);
+        rctx.fillStyle = "rgba(255,255,255,0.75)";
+        const dropY = (nowSec * 42 + i * 23) % 60;
+        rctx.fillRect(ix + 15, iy + 8 + dropY, 4, 12);
+      }
+      // Lush top turf
+      rctx.fillStyle = course.id === "donut" ? "#f472b6" : course.id === "legend" ? "#a78bfa" : "#22c55e";
+      rctx.beginPath();
+      rctx.roundRect(ix - 46, iy - 10, 92, 14, 7);
+      rctx.fill();
+      // Mini sky-island landmark (castle tower / lollipop / crystal)
+      if (course.id === "rainbow") {
+        rctx.fillStyle = "#fef3c7";
+        rctx.fillRect(ix - 10, iy - 34, 20, 26);
+        rctx.fillStyle = "#ef4444";
+        rctx.beginPath(); rctx.moveTo(ix - 14, iy - 34); rctx.lineTo(ix, iy - 52); rctx.lineTo(ix + 14, iy - 34); rctx.closePath(); rctx.fill();
+        rctx.fillStyle = "#38bdf8";
+        rctx.fillRect(ix - 3, iy - 26, 6, 8);
+      } else if (course.id === "donut") {
+        rctx.fillStyle = "#ffffff";
+        rctx.fillRect(ix - 3, iy - 32, 6, 24);
+        rctx.fillStyle = "#ec4899";
+        rctx.beginPath(); rctx.arc(ix, iy - 38, 13, 0, Math.PI * 2); rctx.fill();
+        rctx.strokeStyle = "#fde047";
+        rctx.lineWidth = 2.5;
+        rctx.beginPath(); rctx.arc(ix, iy - 38, 7, 0, Math.PI * 1.5); rctx.stroke();
+      } else {
+        rctx.fillStyle = "#fde047";
+        rctx.beginPath(); rctx.moveTo(ix - 9, iy - 8); rctx.lineTo(ix, iy - 42); rctx.lineTo(ix + 9, iy - 8); rctx.closePath(); rctx.fill();
       }
     }
 
-    // 4) Mid foreground rolling hills (0.45x parallax)
-    rctx.fillStyle = frontHillCol;
-    rctx.globalAlpha = 0.55;
-    const frontSpan = W + 280;
-    const frontCount = Math.max(6, Math.ceil(frontSpan / 210) + 1);
-    for (let i = 0; i < frontCount; i += 1) {
-      const hx = ((i * 210 + 95 - camX * 0.45) % frontSpan + frontSpan) % frontSpan - 100;
+    // 5) Fluffy 3D-Shaded Cumulus Clouds + Colorful Hot-Air Balloons (0.16x parallax)
+    const cloudSpan = W + 280;
+    const cloudCount = Math.max(5, Math.ceil(cloudSpan / 220) + 1);
+    for (let i = 0; i < cloudCount; i += 1) {
+      const cx = ((i * 220 - camX * 0.16) % cloudSpan + cloudSpan) % cloudSpan - 100;
+      const cy = 44 + (i % 3) * 34;
+      // Soft cool underside shadow
+      rctx.fillStyle = course.id === "donut" ? "rgba(244, 114, 182, 0.22)" : "rgba(56, 189, 248, 0.22)";
       rctx.beginPath();
-      rctx.arc(hx, baseY + 52, 118, Math.PI, 0);
+      rctx.roundRect(cx - 22, cy + 2, 86, 18, 9);
+      rctx.fill();
+      // Bright sunlit top puffs
+      rctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+      rctx.beginPath();
+      rctx.arc(cx, cy + 4, 17, 0, Math.PI * 2);
+      rctx.arc(cx + 21, cy - 6, 24, 0, Math.PI * 2);
+      rctx.arc(cx + 45, cy + 2, 18, 0, Math.PI * 2);
       rctx.fill();
     }
-    // Fill solid meadow band below hills so tall portrait screens never have a white gap behind slopes
-    if (baseY + 24 < H) {
-      rctx.globalAlpha = 0.45;
-      rctx.fillStyle = backHillCol;
-      rctx.fillRect(0, baseY + 18, W, H - baseY);
+
+    // Colorful striped Hot-Air Balloons
+    const balloonCols = ["#f43f5e", "#f59e0b", "#0ea5e9", "#a855f7"];
+    const bSpan = W + 300;
+    const balloonCount = Math.max(3, Math.ceil(bSpan / 280));
+    for (let i = 0; i < balloonCount; i += 1) {
+      const bx = ((i * 280 + 75 - camX * 0.13) % bSpan + bSpan) % bSpan - 90;
+      const by = 66 + (i % 2) * 38 + Math.sin(nowSec * 1.4 + i * 2) * 5;
+      rctx.fillStyle = balloonCols[i % balloonCols.length];
+      rctx.beginPath(); rctx.arc(bx, by, 15, 0, Math.PI * 2); rctx.fill();
+      rctx.fillStyle = "rgba(255,255,255,0.45)";
+      rctx.beginPath(); rctx.ellipse(bx - 3, by - 2, 5, 13, 0, 0, Math.PI * 2); rctx.fill();
+      rctx.strokeStyle = "#78350f";
+      rctx.lineWidth = 1.4;
+      rctx.beginPath();
+      rctx.moveTo(bx - 4, by + 14); rctx.lineTo(bx - 3, by + 22);
+      rctx.moveTo(bx + 4, by + 14); rctx.lineTo(bx + 3, by + 22);
+      rctx.stroke();
+      rctx.fillStyle = "#b45309";
+      rctx.fillRect(bx - 5, by + 21, 10, 6);
+    }
+
+    // 6) Sparkling Azure Ocean / Sky-Bay Horizon (so our 2.5D elevated track visibly hovers above water!)
+    const oceanGrad = rctx.createLinearGradient(0, oceanTopY, 0, H);
+    if (course.id === "rainbow") {
+      oceanGrad.addColorStop(0, "#0ea5e9");
+      oceanGrad.addColorStop(0.35, "#0284c7");
+      oceanGrad.addColorStop(1, "#0369a1");
+    } else if (course.id === "donut") {
+      oceanGrad.addColorStop(0, "#fb7185");
+      oceanGrad.addColorStop(0.4, "#f472b6");
+      oceanGrad.addColorStop(1, "#be185d");
+    } else {
+      oceanGrad.addColorStop(0, "#4338ca");
+      oceanGrad.addColorStop(0.45, "#312e81");
+      oceanGrad.addColorStop(1, "#1e1b4b");
+    }
+    rctx.fillStyle = oceanGrad;
+    rctx.fillRect(0, oceanTopY, W, H - oceanTopY);
+
+    // Bright sunlit horizon shimmer line
+    rctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    rctx.fillRect(0, oceanTopY, W, 3);
+
+    // Animated sparkling water wave glints
+    const glintSpan = W + 160;
+    for (let i = 0; i < 24; i += 1) {
+      const gx = ((i * 78 + Math.sin(nowSec * 1.6 + i) * 14 - camX * (0.20 + (i % 3) * 0.08)) % glintSpan + glintSpan) % glintSpan - 60;
+      const gy = oceanTopY + 14 + (i % 6) * Math.max(18, (H - oceanTopY - 24) / 6);
+      const gw = 18 + (i % 4) * 11;
+      const ga = 0.22 + 0.28 * Math.abs(Math.sin(nowSec * 2.5 + i * 1.3));
+      rctx.fillStyle = `rgba(255, 255, 255, ${ga.toFixed(2)})`;
+      rctx.beginPath();
+      rctx.roundRect(gx, gy, gw, 3, 2);
+      rctx.fill();
+    }
+
+    // Miniature pastel sailboats gliding gently on the horizon bay!
+    const boatSpan = W + 340;
+    for (let i = 0; i < 3; i += 1) {
+      const sx = ((i * 290 + nowSec * 10 - camX * 0.22) % boatSpan + boatSpan) % boatSpan - 80;
+      const sy = oceanTopY + 26 + (i % 2) * 28;
+      rctx.fillStyle = "#ffffff";
+      rctx.beginPath();
+      rctx.moveTo(sx, sy - 16);
+      rctx.lineTo(sx + 10, sy - 2);
+      rctx.lineTo(sx, sy - 2);
+      rctx.closePath();
+      rctx.fill();
+      rctx.fillStyle = i % 2 === 0 ? "#fb7185" : "#fbbf24";
+      rctx.beginPath();
+      rctx.moveTo(sx - 2, sy - 12);
+      rctx.lineTo(sx - 9, sy - 2);
+      rctx.lineTo(sx - 2, sy - 2);
+      rctx.closePath();
+      rctx.fill();
+      rctx.fillStyle = "#1e293b";
+      rctx.beginPath();
+      rctx.moveTo(sx - 11, sy - 1);
+      rctx.lineTo(sx + 12, sy - 1);
+      rctx.lineTo(sx + 8, sy + 4);
+      rctx.lineTo(sx - 8, sy + 4);
+      rctx.closePath();
+      rctx.fill();
+    }
+
+    // 7) Near Parallax (0.32x): Sunlit Emerald / Candy / Crystal Coastal Ridges behind the viaduct!
+    const ridgeCol = course.id === "rainbow" ? "#22c55e" : course.id === "donut" ? "#f472b6" : "#6d28d9";
+    const ridgeHi = course.id === "rainbow" ? "#4ade80" : course.id === "donut" ? "#fbcfe8" : "#8b5cf6";
+    const ridgeSpan = W + 320;
+    const ridgeCount = Math.max(5, Math.ceil(ridgeSpan / 240) + 1);
+    for (let i = 0; i < ridgeCount; i += 1) {
+      const rx = ((i * 240 - camX * 0.32) % ridgeSpan + ridgeSpan) % ridgeSpan - 120;
+      const rw = 105 + (i % 2) * 28;
+      const rh = 44 + (i % 3) * 16;
+      rctx.fillStyle = ridgeCol;
+      rctx.beginPath();
+      rctx.ellipse(rx, oceanTopY + 8, rw, rh, 0, Math.PI, 0);
+      rctx.fill();
+      rctx.fillStyle = ridgeHi;
+      rctx.beginPath();
+      rctx.ellipse(rx - rw * 0.14, oceanTopY + 8, rw * 0.62, rh * 0.78, 0, Math.PI, 0);
+      rctx.fill();
     }
     rctx.restore();
   }
 
+  function renderBiomeGate(gate) {
+    const gx = gate.x;
+    const gy = gate.y;
+    const col = gate.color || "#0ea5e9";
+    const text = lang === "vi" ? (gate.labelVi || gate.labelKo) : gate.labelKo;
+    rctx.save();
+    // Back leg (2.5D depth)
+    rctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+    rctx.fillRect(gx - 22, gy - 118, 9, 106);
+    // Main shaded front arch pillar
+    rctx.fillStyle = "#ffffff";
+    rctx.strokeStyle = "#1e293b";
+    rctx.lineWidth = 2.5;
+    rctx.beginPath();
+    rctx.roundRect(gx - 8, gy - 126, 14, 126, 4);
+    rctx.fill();
+    rctx.stroke();
+    // Diagonal racing stripes on pillar
+    rctx.fillStyle = col;
+    for (let sy = gy - 114; sy < gy - 12; sy += 22) {
+      rctx.fillRect(gx - 6, sy, 10, 9);
+    }
+    // Overhead glowing gantry signboard!
+    rctx.font = "900 12px 'Pretendard', sans-serif";
+    const labelW = Math.max(88, rctx.measureText(text).width + 24);
+    rctx.fillStyle = "#0f172a";
+    rctx.beginPath();
+    rctx.roundRect(gx - labelW * 0.5 + 3, gy - 144, labelW, 28, 10);
+    rctx.fill();
+    rctx.fillStyle = col;
+    rctx.strokeStyle = "#ffffff";
+    rctx.lineWidth = 2.6;
+    rctx.beginPath();
+    rctx.roundRect(gx - labelW * 0.5, gy - 148, labelW, 28, 10);
+    rctx.fill();
+    rctx.stroke();
+    rctx.fillStyle = "#ffffff";
+    rctx.textAlign = "center";
+    rctx.textBaseline = "middle";
+    rctx.fillText(text, gx, gy - 134);
+    rctx.restore();
+  }
+
   function renderTrackScenery(course, viewWorldW = 540) {
-    // Rich world-space trackside props: festival bunting, trees/mushrooms/candies/crystals & distance mileposts!
-    const visStart = Math.max(0, Math.floor((camX - 180) / 260) * 260);
-    const visEnd = Math.min(course.finishX - 140, camX + viewWorldW + 220);
-
-    // 1) Festive colorful triangle bunting garland strung behind the track!
-    const flagCols = ["#f43f5e", "#f59e0b", "#fde047", "#34d399", "#38bdf8", "#a855f7"];
-    for (let px = visStart; px <= visEnd; px += 260) {
-      const py = sampleTerrainY(px);
-      const nx = px + 260;
-      const ny = sampleTerrainY(nx);
-      // Wooden/candy garland poles
-      rctx.fillStyle = course.id === "donut" ? "#f472b6" : course.id === "legend" ? "#fbbf24" : "#d97706";
-      rctx.fillRect(px - 3, py - 92, 6, 94);
-      if (nx <= course.finishX) {
-        rctx.strokeStyle = "rgba(255,255,255,0.75)";
-        rctx.lineWidth = 2;
-        rctx.beginPath();
-        rctx.moveTo(px, py - 88);
-        rctx.quadraticCurveTo((px + nx) / 2, Math.min(py, ny) - 64, nx, ny - 88);
-        rctx.stroke();
-        // Hanging pennant flags
-        for (let k = 1; k <= 5; k += 1) {
-          const t = k / 6;
-          const fx = px + (nx - px) * t;
-          const sag = 4 * t * (1 - t) * 24;
-          const fy = py + (ny - py) * t - 88 + sag;
-          rctx.fillStyle = flagCols[(Math.floor(px / 260) + k) % flagCols.length];
-          rctx.beginPath();
-          rctx.moveTo(fx - 7, fy);
-          rctx.lineTo(fx + 7, fy);
-          rctx.lineTo(fx, fy + 14);
-          rctx.closePath();
-          rctx.fill();
-        }
-      }
-
-      // Cute themed roadside tree / candy / crystal bush between poles
-      const propX = px + 125;
-      const propY = sampleTerrainY(propX);
-      if (course.id === "rainbow") {
-        // Puffy storybook tree + red spotted mushroom
-        rctx.fillStyle = "#b45309";
-        rctx.fillRect(propX - 5, propY - 34, 10, 36);
-        rctx.fillStyle = "#16a34a";
-        rctx.beginPath();
-        rctx.arc(propX, propY - 46, 20, 0, Math.PI * 2);
-        rctx.arc(propX - 13, propY - 36, 14, 0, Math.PI * 2);
-        rctx.arc(propX + 13, propY - 36, 14, 0, Math.PI * 2);
-        rctx.fill();
-        // Red mushroom
-        rctx.fillStyle = "#fef3c7";
-        rctx.fillRect(propX + 24, propY - 12, 6, 12);
-        rctx.fillStyle = "#ef4444";
-        rctx.beginPath(); rctx.arc(propX + 27, propY - 12, 9, Math.PI, 0); rctx.fill();
-        rctx.fillStyle = "#ffffff";
-        rctx.beginPath(); rctx.arc(propX + 25, propY - 16, 2, 0, Math.PI * 2); rctx.arc(propX + 30, propY - 15, 1.8, 0, Math.PI * 2); rctx.fill();
-      } else if (course.id === "donut") {
-        // Candy tree + marshmallow puff
-        rctx.fillStyle = "#ffffff";
-        rctx.fillRect(propX - 4, propY - 36, 8, 38);
-        rctx.fillStyle = "#ec4899";
-        rctx.beginPath(); rctx.arc(propX, propY - 44, 18, 0, Math.PI * 2); rctx.fill();
-        rctx.strokeStyle = "#fde047";
-        rctx.lineWidth = 3;
-        rctx.beginPath(); rctx.arc(propX, propY - 44, 10, 0, Math.PI * 1.4); rctx.stroke();
-      } else {
-        // Glowing golden crystal cluster
-        rctx.fillStyle = "#8b5cf6";
-        rctx.beginPath(); rctx.moveTo(propX - 10, propY); rctx.lineTo(propX - 3, propY - 36); rctx.lineTo(propX + 6, propY); rctx.fill();
-        rctx.fillStyle = "#fde047";
-        rctx.beginPath(); rctx.moveTo(propX + 2, propY); rctx.lineTo(propX + 11, propY - 26); rctx.lineTo(propX + 18, propY); rctx.fill();
-      }
+    // 1) Crisp 2.5D Biome Transition Arch Gates (Scribble Rider style!)
+    for (const gate of (courseItems.biomeGates || [])) {
+      if (gate.x < camX - 160 || gate.x > camX + viewWorldW + 160) continue;
+      renderBiomeGate(gate);
     }
 
-    // 2) Cute distance signposts every 1000px ("1000m" -> "25%", "50%", "75%" progress!)
-    for (let dist = 1000; dist < course.finishX - 300; dist += 1000) {
-      if (dist < camX - 100 || dist > camX + raceCanvas.width + 100) continue;
-      const sy = sampleTerrainY(dist);
-      rctx.fillStyle = "#78350f";
-      rctx.fillRect(dist - 3, sy - 46, 6, 48);
-      rctx.fillStyle = "#fffbeb";
-      rctx.strokeStyle = "#f59e0b";
+    // 2) Clean compact distance mileposts behind the upper edge of the 2.5D road (no road-slicing poles!)
+    for (let dist = 1000; dist < course.finishX - 280; dist += 1000) {
+      if (dist < camX - 120 || dist > camX + viewWorldW + 120) continue;
+      const sy = sampleTerrainY(dist) - 16;
+      rctx.save();
+      rctx.fillStyle = "#475569";
+      rctx.fillRect(dist - 2.5, sy - 38, 5, 40);
+      rctx.fillStyle = "#ffffff";
+      rctx.strokeStyle = "#0ea5e9";
       rctx.lineWidth = 2.2;
       rctx.beginPath();
-      rctx.roundRect(dist - 26, sy - 66, 52, 22, 6);
+      rctx.roundRect(dist - 25, sy - 58, 50, 21, 7);
       rctx.fill();
       rctx.stroke();
-      rctx.fillStyle = "#92400e";
-      rctx.font = "900 10.5px sans-serif";
+      rctx.fillStyle = "#0f172a";
+      rctx.font = "900 10.5px 'Pretendard', sans-serif";
       rctx.textAlign = "center";
-      rctx.fillText(`${Math.round((dist / course.finishX) * 100)}% →`, dist, sy - 51);
+      rctx.textBaseline = "middle";
+      rctx.fillText(`${Math.round((dist / course.finishX) * 100)}% →`, dist, sy - 47.5);
+      rctx.restore();
     }
   }
 
@@ -3687,17 +4827,36 @@
     // Trackside festival garlands, themed trees/candies/crystals & progress mileposts!
     renderTrackScenery(course, W / totalZoom);
 
-    // Draw Finish Gate (Checkered Banner + Snappable Red/Gold Finish Tape!)
+    // Draw Grand 2.5D Checkered Sky-Podium Finish Arch + Snappable Red/Gold Finish Tape!
     const fx = course.finishX;
     const fy = sampleTerrainY(fx);
+    rctx.save();
+    // Back arch column (2.5D depth)
+    rctx.fillStyle = "#475569";
+    rctx.fillRect(fx - 26, fy - 168, 12, 152);
+    // Front white-and-gold podium column
     rctx.fillStyle = "#ffffff";
-    rctx.fillRect(fx - 6, fy - 150, 12, 155);
-    for (let r = 0; r < 4; r += 1) {
-      for (let c = 0; c < 6; c += 1) {
+    rctx.strokeStyle = "#1e293b";
+    rctx.lineWidth = 2.6;
+    rctx.fillRect(fx - 6, fy - 172, 14, 174);
+    rctx.strokeRect(fx - 6, fy - 172, 14, 174);
+    // Checkered Overhead Gantry
+    rctx.fillStyle = "#1e293b";
+    rctx.beginPath();
+    rctx.roundRect(fx - 34, fy - 180, 96, 44, 8);
+    rctx.fill();
+    for (let r = 0; r < 3; r += 1) {
+      for (let c = 0; c < 8; c += 1) {
         rctx.fillStyle = (r + c) % 2 === 0 ? "#111827" : "#ffffff";
-        rctx.fillRect(fx + 6 + c * 11, fy - 148 + r * 11, 11, 11);
+        rctx.fillRect(fx - 28 + c * 10.5, fy - 174 + r * 11, 10.5, 11);
       }
     }
+    rctx.strokeStyle = "#fbbf24";
+    rctx.lineWidth = 3;
+    rctx.beginPath();
+    rctx.roundRect(fx - 34, fy - 180, 96, 44, 8);
+    rctx.stroke();
+    rctx.restore();
     // Finish ribbon tape that SNAPS cleanly as Kkoryong bursts across!
     rctx.save();
     rctx.strokeStyle = "#f43f5e";
@@ -3724,26 +4883,188 @@
     }
     rctx.restore();
 
-    // Draw terrain & obstacles
+    // Draw True Scribble-Rider 2.5D Elevated Multi-Biome Sky-Track & Obstacles!
+    const tWorldSec = performance.now() * 0.001;
+    const BIOME_PALETTES = {
+      asphalt:  { top: "#334155", topEdge: "#e2e8f0", slab: "#cbd5e1", slabDark: "#64748b", accent: "#0ea5e9", pillar: "#94a3b8", pillarDark: "#475569" },
+      uphill:   { top: "#f59e0b", topEdge: "#fef08a", slab: "#d97706", slabDark: "#92400e", accent: "#fef3c7", pillar: "#b45309", pillarDark: "#78350f" },
+      cliff:    { top: "#475569", topEdge: "#fde047", slab: "#334155", slabDark: "#0f172a", accent: "#facc15", pillar: "#475569", pillarDark: "#1e293b" },
+      water:    { top: "#0ea5e9", topEdge: "#bae6fd", slab: "#0284c7", slabDark: "#0369a1", accent: "#7dd3fc", pillar: "#0369a1", pillarDark: "#0c4a6e" },
+      downhill: { top: "#0284c7", topEdge: "#7dd3fc", slab: "#1d4ed8", slabDark: "#1e3a8a", accent: "#fde047", pillar: "#2563eb", pillarDark: "#1e3a8a" },
+      donut:    { top: "#f472b6", topEdge: "#fbcfe8", slab: "#f59e0b", slabDark: "#b45309", accent: "#fef08a", pillar: "#fb7185", pillarDark: "#be185d" },
+      legend:   { top: "#6d28d9", topEdge: "#fde047", slab: "#4c1d95", slabDark: "#2e1065", accent: "#fbbf24", pillar: "#5b21b6", pillarDark: "#2e1065" },
+    };
+
     for (const v of staticVisuals) {
       if (v.type === "slope") {
-        // Fill below slope cleanly to bottom
-        rctx.fillStyle = course.groundBody;
+        if (v.isPitFloor) continue; // Keep open cliff chasm visibly deep above the sparkling bay!
+        if (v.x2 < camX - 240 || v.x1 > camX + W / totalZoom + 240) continue;
+        const theme = v.theme || (course.id === "donut" ? "donut" : course.id === "legend" ? "legend" : "asphalt");
+        const pal = BIOME_PALETTES[theme] || BIOME_PALETTES.asphalt;
+        const topDepth = 18;   // 2.5D upward perspective top road deck!
+        const slabH = 38;      // Crisp 3D elevated viaduct slab thickness!
+        const pillarH = 420;
+
+        // A) Architectural 3D Viaduct Support Pillars dropping cleanly into the ocean/valley below!
+        const firstPillar = Math.ceil((v.x1 + 50) / 210) * 210;
+        for (let px = firstPillar; px <= v.x2 - 45; px += 210) {
+          const t = (px - v.x1) / Math.max(1, v.x2 - v.x1);
+          const py = v.y1 + (v.y2 - v.y1) * t + slabH - 4;
+          // Left sunlit column face
+          rctx.fillStyle = pal.pillar;
+          rctx.fillRect(px - 14, py, 16, pillarH);
+          // Right shaded column face
+          rctx.fillStyle = pal.pillarDark;
+          rctx.fillRect(px + 2, py, 12, pillarH);
+          // Architectural capital bracket under viaduct
+          rctx.fillStyle = pal.slabDark;
+          rctx.beginPath();
+          rctx.moveTo(px - 24, py);
+          rctx.lineTo(px + 24, py);
+          rctx.lineTo(px + 14, py + 14);
+          rctx.lineTo(px - 14, py + 14);
+          rctx.closePath();
+          rctx.fill();
+        }
+
+        // B) 2.5D Perspective Top Road Surface (angled slightly back/up for authentic 3D Scribble Rider depth!)
+        rctx.save();
+        rctx.fillStyle = pal.top;
+        rctx.beginPath();
+        rctx.moveTo(v.x1, v.y1 - topDepth);
+        rctx.lineTo(v.x2, v.y2 - topDepth);
+        rctx.lineTo(v.x2, v.y2 + 2);
+        rctx.lineTo(v.x1, v.y1 + 2);
+        rctx.closePath();
+        rctx.fill();
+
+        // Crisp back outer guardrail / kerb edge
+        rctx.strokeStyle = pal.topEdge;
+        rctx.lineWidth = 3.2;
+        rctx.beginPath();
+        rctx.moveTo(v.x1, v.y1 - topDepth + 1);
+        rctx.lineTo(v.x2, v.y2 - topDepth + 1);
+        rctx.stroke();
+
+        // Biome-specific Top Road Markings!
+        const segLen = Math.max(1, Math.hypot(v.x2 - v.x1, v.y2 - v.y1));
+        const ux = (v.x2 - v.x1) / segLen;
+        const uy = (v.y2 - v.y1) / segLen;
+        if (theme === "asphalt" || theme === "legend") {
+          // Crisp dashed racing centerline + Formula red/white kerb blocks!
+          rctx.strokeStyle = theme === "legend" ? "#fde047" : "rgba(255, 255, 255, 0.88)";
+          rctx.lineWidth = 3;
+          rctx.setLineDash([18, 16]);
+          rctx.beginPath();
+          rctx.moveTo(v.x1, v.y1 - topDepth * 0.48);
+          rctx.lineTo(v.x2, v.y2 - topDepth * 0.48);
+          rctx.stroke();
+          rctx.setLineDash([]);
+        } else if (theme === "uphill") {
+          // Ribbed wood/stone climbing cleats perpendicular to slope!
+          rctx.strokeStyle = "rgba(120, 53, 15, 0.55)";
+          rctx.lineWidth = 4;
+          for (let d = 14; d < segLen - 8; d += 26) {
+            const cx = v.x1 + ux * d;
+            const cy = v.y1 + uy * d;
+            rctx.beginPath();
+            rctx.moveTo(cx, cy - topDepth + 3);
+            rctx.lineTo(cx, cy);
+            rctx.stroke();
+          }
+        } else if (theme === "cliff") {
+          // Bold black/yellow takeoff hazard stripes!
+          for (let d = 10; d < segLen - 12; d += 32) {
+            const cx = v.x1 + ux * d;
+            const cy = v.y1 + uy * d;
+            rctx.fillStyle = (Math.floor(d / 32) % 2 === 0) ? "#facc15" : "#0f172a";
+            rctx.beginPath();
+            rctx.moveTo(cx, cy - topDepth + 2);
+            rctx.lineTo(cx + ux * 16, cy + uy * 16 - topDepth + 2);
+            rctx.lineTo(cx + ux * 10, cy + uy * 10);
+            rctx.lineTo(cx - ux * 6, cy - uy * 6);
+            rctx.closePath();
+            rctx.fill();
+          }
+        } else if (theme === "downhill") {
+          // Flowing animated glowing golden >>> BOOST CHEVRONS downhill!
+          const shift = (tWorldSec * 90) % 44;
+          rctx.strokeStyle = "#fde047";
+          rctx.lineWidth = 3.2;
+          rctx.lineCap = "round";
+          rctx.lineJoin = "round";
+          for (let d = shift; d < segLen - 16; d += 44) {
+            const cx = v.x1 + ux * d;
+            const cy = v.y1 + uy * d - topDepth * 0.5;
+            rctx.beginPath();
+            rctx.moveTo(cx - 6, cy - 5);
+            rctx.lineTo(cx + 5, cy);
+            rctx.lineTo(cx - 6, cy + 5);
+            rctx.stroke();
+          }
+        } else if (theme === "donut") {
+          // Festive rainbow sprinkles on strawberry icing top!
+          const sprCols = ["#fef08a", "#38bdf8", "#4ade80", "#ffffff"];
+          for (let d = 16; d < segLen - 12; d += 28) {
+            const cx = v.x1 + ux * d;
+            const cy = v.y1 + uy * d - 5 - ((Math.floor(d) % 3) * 4);
+            rctx.fillStyle = sprCols[Math.floor(d / 28) % sprCols.length];
+            rctx.fillRect(cx - 4, cy - 1.5, 8, 3);
+          }
+        } else if (theme === "water") {
+          // Shimmering translucent Sky-Aquarium River Pool with floating lane buoys!
+          const wGrad = rctx.createLinearGradient(0, v.y1 - topDepth - 10, 0, v.y1 + 12);
+          wGrad.addColorStop(0, "rgba(125, 211, 252, 0.92)");
+          wGrad.addColorStop(1, "rgba(2, 132, 199, 0.95)");
+          rctx.fillStyle = wGrad;
+          rctx.fillRect(v.x1, v.y1 - topDepth - 8, v.x2 - v.x1, topDepth + 12);
+          // Floating red/white swimming lane buoys along back edge
+          for (let bx = v.x1 + 24; bx < v.x2 - 18; bx += 42) {
+            const bob = Math.sin(tWorldSec * 5 + bx * 0.08) * 2.5;
+            rctx.fillStyle = (Math.floor(bx / 42) % 2 === 0) ? "#ef4444" : "#ffffff";
+            rctx.beginPath();
+            rctx.arc(bx, v.y1 - topDepth - 5 + bob, 5, 0, Math.PI * 2);
+            rctx.fill();
+          }
+        }
+
+        // C) 3D Shaded Front Viaduct Slab + Underside Lip Shadow!
+        const slabGrad = rctx.createLinearGradient(0, v.y1, 0, v.y1 + slabH);
+        slabGrad.addColorStop(0, pal.slab);
+        slabGrad.addColorStop(1, pal.slabDark);
+        rctx.fillStyle = slabGrad;
         rctx.beginPath();
         rctx.moveTo(v.x1, v.y1);
         rctx.lineTo(v.x2, v.y2);
-        rctx.lineTo(v.x2, v.y2 + 720);
-        rctx.lineTo(v.x1, v.y1 + 720);
+        rctx.lineTo(v.x2, v.y2 + slabH);
+        rctx.lineTo(v.x1, v.y1 + slabH);
         rctx.closePath();
         rctx.fill();
-        // Top grass/frosting stripe
-        rctx.strokeStyle = course.groundTop;
-        rctx.lineWidth = 14;
-        rctx.lineCap = "round";
+
+        // Crisp glowing top bevel highlight along front road lip
+        rctx.strokeStyle = pal.topEdge;
+        rctx.lineWidth = 3.5;
         rctx.beginPath();
-        rctx.moveTo(v.x1, v.y1 + 4);
-        rctx.lineTo(v.x2, v.y2 + 4);
+        rctx.moveTo(v.x1, v.y1 + 1.5);
+        rctx.lineTo(v.x2, v.y2 + 1.5);
         rctx.stroke();
+
+        // Mid-slab architectural accent stripe
+        rctx.strokeStyle = pal.accent;
+        rctx.lineWidth = 4;
+        rctx.beginPath();
+        rctx.moveTo(v.x1, v.y1 + slabH * 0.48);
+        rctx.lineTo(v.x2, v.y2 + slabH * 0.48);
+        rctx.stroke();
+
+        // Crisp dark underside rim for razor-sharp 3D floating silhouette against the ocean!
+        rctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+        rctx.lineWidth = 4;
+        rctx.beginPath();
+        rctx.moveTo(v.x1, v.y1 + slabH);
+        rctx.lineTo(v.x2, v.y2 + slabH);
+        rctx.stroke();
+        rctx.restore();
       } else if (v.type === "bump") {
         rctx.fillStyle = course.groundTop;
         rctx.beginPath();
@@ -3875,8 +5196,54 @@
         rctx.textAlign = "center";
         rctx.fillText(dir < 0 ? "🌬️ 훅훅 바람! ←" : "🌬️ 순풍! →", v.x, v.y - v.h / 2 + 18);
         rctx.restore();
+      } else if (v.type === "cliffGap") {
+        // Dramatic Open Cliff Chasm with takeoff warning stripes & soft safety clouds below!
+        rctx.save();
+        const gw = v.right - v.left;
+        const chasmGrad = rctx.createLinearGradient(0, v.lipY, 0, v.lipY + v.depth + 80);
+        chasmGrad.addColorStop(0, "rgba(76, 29, 149, 0.22)");
+        chasmGrad.addColorStop(0.55, "rgba(49, 46, 129, 0.48)");
+        chasmGrad.addColorStop(1, "rgba(30, 27, 75, 0.72)");
+        rctx.fillStyle = chasmGrad;
+        rctx.fillRect(v.left, v.lipY + 2, gw, v.depth + 160);
+
+        // Crisp cliff walls on both sides of the chasm
+        rctx.fillStyle = course.groundBody;
+        rctx.fillRect(v.left - 8, v.lipY + 2, 8, v.depth + 160);
+        rctx.fillRect(v.right, v.lipY + 2, 8, v.depth + 160);
+
+        // Bright yellow/purple warning stripes at takeoff edge!
+        rctx.fillStyle = "#fde047";
+        rctx.strokeStyle = "#7c3aed";
+        rctx.lineWidth = 2.5;
+        rctx.fillRect(v.left - 54, v.lipY - 8, 54, 10);
+        rctx.strokeRect(v.left - 54, v.lipY - 8, 54, 10);
+
+        // Soft fluffy kid-friendly clouds at bottom of chasm
+        rctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+        for (let cx = v.left + 20; cx < v.right - 10; cx += 36) {
+          rctx.beginPath();
+          rctx.arc(cx, v.lipY + v.depth + 28, 22, 0, Math.PI * 2);
+          rctx.fill();
+        }
+        // Jump arc hint arrows above chasm!
+        rctx.strokeStyle = "rgba(139, 92, 246, 0.75)";
+        rctx.lineWidth = 3;
+        rctx.setLineDash([7, 6]);
+        rctx.beginPath();
+        rctx.moveTo(v.left - 12, v.lipY - 22);
+        rctx.quadraticCurveTo(v.left + gw * 0.5, v.lipY - 108, v.right + 12, v.lipY - 22);
+        rctx.stroke();
+        rctx.setLineDash([]);
+        rctx.fillStyle = "#6d28d9";
+        rctx.font = "900 12px 'Pretendard', sans-serif";
+        rctx.textAlign = "center";
+        rctx.fillText(lang === "vi" ? "🌀 NHẢY LÒ XO!" : "🌀 스프링 점프!", v.left + gw * 0.5, v.lipY - 72);
+        rctx.restore();
       }
     }
+
+    // (Bulky floating world segment text signboards removed in V19 Focus Diet — cliff jump arc & top Elevation Radar keep sightlines 100% pure!)
 
     // Draw moving candy elevator blocks
     for (const mb of movingBlocks) {
@@ -4092,12 +5459,12 @@
     const hubY = chassis.position.y + currentHubOffsetY;
     const modeColor = (MODE_CONFIG[currentMode] || MODE_CONFIG.chaos).color;
 
-    // Layer 1 (Back): Leg B (semi-transparent behind body)
+    // Layer 1 (Back): Leg B (true 180° opposite rotating twin leg, semi-transparent behind body)
     if (legB && legBStrokes.length) {
       rctx.save();
       rctx.globalAlpha = LEG_RENDER_CONFIG.legBackAlpha;
       rctx.translate(hubX, hubY);
-      const backAng = (currentMode === "legs" || legBSplitMode) ? legB.angle : legB.angle + Math.PI;
+      const backAng = legB.angle + legBPhaseOffset;
       for (const s of legBStrokes) {
         drawLegPolyline(rctx, s, backAng, CHARS[playerCharId].color, "#1e1b4b", 10);
       }
@@ -4244,6 +5611,34 @@
     }
     rctx.restore();
 
+    // Foreground Translucent Animated Water Waves (wraps RIGHT IN FRONT of Kkoryong's splashing legs!)
+    for (const wt of (courseItems.waters || [])) {
+      if (wt.x2 < camX - 120 || wt.x1 > camX + W / totalZoom + 120) continue;
+      const wtSec = performance.now() * 0.001;
+      rctx.save();
+      rctx.fillStyle = "rgba(56, 189, 248, 0.46)";
+      rctx.beginPath();
+      rctx.moveTo(wt.x1, wt.y + 8);
+      for (let wx = wt.x1; wx <= wt.x2; wx += 18) {
+        const wy = wt.y - 12 + Math.sin(wx * 0.08 + wtSec * 6.5) * 4;
+        rctx.lineTo(wx, wy);
+      }
+      rctx.lineTo(wt.x2, wt.y + 8);
+      rctx.closePath();
+      rctx.fill();
+      // Crisp white foamy wave crest
+      rctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      rctx.lineWidth = 2.6;
+      rctx.beginPath();
+      for (let wx = wt.x1; wx <= wt.x2; wx += 18) {
+        const wy = wt.y - 12 + Math.sin(wx * 0.08 + wtSec * 6.5) * 4;
+        if (wx === wt.x1) rctx.moveTo(wx, wy);
+        else rctx.lineTo(wx, wy);
+      }
+      rctx.stroke();
+      rctx.restore();
+    }
+
     // Comic speech bubble (shows "끙끙…!" when straining, or contextual obstacle hint)
     const bubbleText = isStraining
       ? (lang === "vi" ? "Ư ư… cố lên!" : lang === "ko" ? "끙끙… 힘내라!" : "끙끙…! · Ư ư…!")
@@ -4264,6 +5659,80 @@
       rctx.fillStyle = isStraining ? "#b91c1c" : "#271f3e";
       rctx.textAlign = "center";
       rctx.fillText(bubbleText, bx, by + 1);
+      rctx.restore();
+    }
+
+    // ③ Behind-the-player Chase Storm Cloud (expressive angry-cute dark storm cloud pursuing from behind!)
+    if (raceStarted && !raceFinished && chaseCloud.active) {
+      const cx = chaseCloud.x;
+      const cy = chaseCloud.y;
+      const tNow = performance.now() * 0.001;
+      const surgePulse = chaseCloud.surging ? (1 + Math.sin(tNow * 14) * 0.08) : 1;
+      rctx.save();
+      rctx.translate(cx, cy);
+      rctx.scale(surgePulse, surgePulse);
+      // Pulsing storm aura
+      const auraR = chaseCloud.surging ? 66 : 52;
+      const cAura = rctx.createRadialGradient(0, 0, 12, 0, 0, auraR);
+      cAura.addColorStop(0, chaseCloud.surging ? "rgba(239, 68, 68, 0.45)" : "rgba(109, 40, 217, 0.35)");
+      cAura.addColorStop(1, "rgba(109, 40, 217, 0)");
+      rctx.fillStyle = cAura;
+      rctx.beginPath();
+      rctx.arc(0, 0, auraR, 0, Math.PI * 2);
+      rctx.fill();
+      // Rain streaks under cloud
+      rctx.strokeStyle = "rgba(196, 181, 253, 0.72)";
+      rctx.lineWidth = 2.5;
+      rctx.lineCap = "round";
+      for (let k = -2; k <= 2; k += 1) {
+        const dropOff = ((tNow * 65 + k * 17) % 24);
+        rctx.beginPath();
+        rctx.moveTo(k * 12, 20 + dropOff * 0.5);
+        rctx.lineTo(k * 12 - 5, 32 + dropOff * 0.5);
+        rctx.stroke();
+      }
+      // Dark purple storm cloud puffs (clean outer rim pass + seamless solid inner puffs — 0 internal overlap lines!)
+      const puffs = [[-22, 6, 20], [0, -8, 26], [24, 4, 21], [4, 14, 22]];
+      rctx.fillStyle = "#ddd6fe";
+      for (const [px, py, pr] of puffs) {
+        rctx.beginPath();
+        rctx.arc(px, py, pr + 2.8, 0, Math.PI * 2);
+        rctx.fill();
+      }
+      rctx.fillStyle = chaseCloud.surging ? "#4c1d95" : "#5b21b6";
+      for (const [px, py, pr] of puffs) {
+        rctx.beginPath();
+        rctx.arc(px, py, pr, 0, Math.PI * 2);
+        rctx.fill();
+      }
+      // Cute angry cartoon eyes & eyebrows looking right toward player!
+      rctx.fillStyle = "#fef08a";
+      rctx.beginPath();
+      rctx.arc(-4, 0, 5.5, 0, Math.PI * 2);
+      rctx.arc(14, 0, 5.5, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.fillStyle = "#1e1b4b";
+      rctx.beginPath();
+      rctx.arc(-2, 0, 2.7, 0, Math.PI * 2);
+      rctx.arc(16, 0, 2.7, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.strokeStyle = "#fde047";
+      rctx.lineWidth = 3;
+      rctx.beginPath();
+      rctx.moveTo(-10, -8); rctx.lineTo(1, -4);
+      rctx.moveTo(20, -8); rctx.lineTo(9, -4);
+      rctx.stroke();
+      // Mini crackling bolt under surging cloud
+      if (chaseCloud.surging && Math.sin(tNow * 22) > 0) {
+        rctx.strokeStyle = "#fde047";
+        rctx.lineWidth = 3;
+        rctx.beginPath();
+        rctx.moveTo(6, 22);
+        rctx.lineTo(0, 34);
+        rctx.lineTo(9, 36);
+        rctx.lineTo(3, 50);
+        rctx.stroke();
+      }
       rctx.restore();
     }
 
@@ -4295,22 +5764,299 @@
 
     rctx.restore();
 
-    // Anime comic speedlines during Comeback Rainbow Turbo!
-    if (raceStarted && !raceFinished && turboActiveSec > 0) {
+    // ④ Dynamic Manga Comic Speed Lines (Downhill Wheel Zoom / Comeback Turbo / Rocket / Jumbo!)
+    if (raceStarted && !raceFinished && speedLinesActive) {
       rctx.save();
-      const t = performance.now() * 0.025;
-      rctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
-      rctx.lineWidth = 3;
+      const t = performance.now() * 0.028;
+      const isSuper = turboActiveSec > 0 || activeItemType === "rocket" || activeItemType === "jumbo";
+      rctx.strokeStyle = isSuper ? "rgba(254, 240, 138, 0.72)" : "rgba(255, 255, 255, 0.52)";
+      rctx.lineWidth = isSuper ? 3.2 : 2.2;
       rctx.lineCap = "round";
-      for (let i = 0; i < 9; i += 1) {
-        const ly = 26 + ((i * 41 + t * 18) % (H - 52));
-        const lx = W - ((t * 42 + i * 97) % (W + 140));
+      const count = isSuper ? 12 : 8;
+      for (let i = 0; i < count; i += 1) {
+        const bandTop = i % 2 === 0;
+        const ly = bandTop
+          ? 52 + ((i * 29 + t * 9) % Math.max(36, H * 0.28))
+          : H - 24 - ((i * 31 + t * 11) % Math.max(36, H * 0.28));
+        const lx = W - ((t * (isSuper ? 50 : 34) + i * 89) % (W + 130));
         rctx.beginPath();
         rctx.moveTo(lx, ly);
-        rctx.lineTo(lx + 68 + (i % 3) * 24, ly);
+        rctx.lineTo(lx + 54 + (i % 3) * 26, ly);
         rctx.stroke();
       }
       rctx.restore();
+    }
+
+    // ② LIVE ELEVATION & STORM CLOUD RACE RADAR BAR (Right inside top of race stage — impossible to miss!)
+    radarRendered = false;
+    if (raceStarted && !raceFinished && HUD_IMPACT_CONFIG.radarEnabled) {
+      radarRendered = true;
+      const barH = midRaceSwapOpen ? HUD_IMPACT_CONFIG.radarHeightCompact : HUD_IMPACT_CONFIG.radarHeightFull;
+      const padX = 10;
+      const barY = 6;
+      const barW = Math.max(160, W - padX * 2);
+      const innerX = padX + 12;
+      const innerW = barW - 24;
+      const fx = Math.max(1, course.finishX);
+
+      rctx.save();
+      // Sleek dark-glass stadium capsule
+      rctx.fillStyle = "rgba(15, 23, 42, 0.66)";
+      rctx.strokeStyle = "rgba(255, 255, 255, 0.36)";
+      rctx.lineWidth = 1.5;
+      rctx.beginPath();
+      rctx.roundRect(padX, barY, barW, barH, 11);
+      rctx.fill();
+      rctx.stroke();
+
+      // Sample real course elevation silhouette (finds minY..maxY automatically so uphill/gap/downhill pop!)
+      const samples = 48;
+      let minTY = Infinity, maxTY = -Infinity;
+      const ys = [];
+      for (let i = 0; i <= samples; i += 1) {
+        const wx = (i / samples) * fx;
+        const ty = sampleTerrainY(wx);
+        ys.push({ wx, ty });
+        if (ty < minTY) minTY = ty;
+        if (ty > maxTY) maxTY = ty;
+      }
+      const spanY = Math.max(40, maxTY - minTY);
+      const mapX = (wx) => innerX + Math.max(0, Math.min(1, wx / fx)) * innerW;
+      const mapY = (ty) => {
+        const norm = (ty - minTY) / spanY; // 0 = high peak, 1 = low ground
+        return barY + 9 + norm * Math.max(8, barH - 17);
+      };
+
+      // Highlight open cliff gaps as vivid purple/red hazard notch on the elevation radar!
+      for (const cg of (courseItems.cliffGaps || [])) {
+        const gx1 = mapX(cg.left);
+        const gx2 = mapX(cg.right);
+        rctx.fillStyle = "rgba(239, 68, 68, 0.38)";
+        rctx.fillRect(gx1, barY + 3, Math.max(4, gx2 - gx1), barH - 6);
+        rctx.strokeStyle = "#f472b6";
+        rctx.lineWidth = 1.5;
+        rctx.strokeRect(gx1, barY + 3, Math.max(4, gx2 - gx1), barH - 6);
+      }
+
+      // Draw actual terrain elevation silhouette fill + glowing ridge stroke
+      rctx.beginPath();
+      rctx.moveTo(innerX, barY + barH - 3);
+      for (let i = 0; i <= samples; i += 1) {
+        const sx = mapX(ys[i].wx);
+        let sy = mapY(ys[i].ty);
+        // Dip line down inside open cliff gaps so the chasm is visually unmistakable!
+        for (const cg of (courseItems.cliffGaps || [])) {
+          if (ys[i].wx > cg.left && ys[i].wx < cg.right) sy = barY + barH - 4;
+        }
+        rctx.lineTo(sx, sy);
+      }
+      rctx.lineTo(innerX + innerW, barY + barH - 3);
+      rctx.closePath();
+      const elevGrad = rctx.createLinearGradient(innerX, barY, innerX + innerW, barY);
+      elevGrad.addColorStop(0, "rgba(52, 211, 153, 0.42)");
+      elevGrad.addColorStop(0.52, "rgba(167, 139, 250, 0.44)");
+      elevGrad.addColorStop(1, "rgba(56, 189, 248, 0.45)");
+      rctx.fillStyle = elevGrad;
+      rctx.fill();
+
+      rctx.strokeStyle = "#e2e8f0";
+      rctx.lineWidth = 2;
+      rctx.beginPath();
+      for (let i = 0; i <= samples; i += 1) {
+        const sx = mapX(ys[i].wx);
+        let sy = mapY(ys[i].ty);
+        for (const cg of (courseItems.cliffGaps || [])) {
+          if (ys[i].wx > cg.left && ys[i].wx < cg.right) sy = barY + barH - 4;
+        }
+        if (i === 0) rctx.moveTo(sx, sy);
+        else rctx.lineTo(sx, sy);
+      }
+      rctx.stroke();
+
+      // Finish checkered flag marker at right end
+      rctx.font = `700 ${midRaceSwapOpen ? 10 : 12}px 'Pretendard', sans-serif`;
+      rctx.textAlign = "center";
+      rctx.textBaseline = "middle";
+      rctx.fillText("🏁", innerX + innerW + 2, barY + barH * 0.5);
+
+      // Chase Storm Cloud marker pulsing behind player on Course 1!
+      if (chaseCloud.active) {
+        const cx = mapX(Math.max(0, chaseCloud.x));
+        const cy = mapY(sampleTerrainY(Math.max(20, chaseCloud.x))) - 5;
+        const pulse = 1 + Math.sin(performance.now() * 0.014) * 0.14;
+        rctx.save();
+        rctx.translate(cx, Math.max(barY + 9, cy));
+        rctx.scale(pulse, pulse);
+        rctx.fillStyle = chaseCloud.surging ? "#ef4444" : "#8b5cf6";
+        rctx.beginPath();
+        rctx.arc(0, 0, midRaceSwapOpen ? 6.5 : 8, 0, Math.PI * 2);
+        rctx.fill();
+        rctx.font = `900 ${midRaceSwapOpen ? 9 : 11}px sans-serif`;
+        rctx.fillText("🌩️", 0, 1);
+        rctx.restore();
+      }
+
+      // Helper to draw circular dragon avatar pip on the elevation contour
+      const drawRadarAvatar = (charId, wx, radius, ringColor, isMe) => {
+        const ax = mapX(wx);
+        const ay = Math.max(barY + radius + 1, Math.min(barY + barH - radius - 1, mapY(sampleTerrainY(Math.max(10, wx))) - (isMe ? 4 : 2)));
+        rctx.save();
+        if (isMe) {
+          rctx.shadowColor = "#fde047";
+          rctx.shadowBlur = 8;
+        }
+        rctx.fillStyle = "#ffffff";
+        rctx.beginPath();
+        rctx.arc(ax, ay, radius + 1.5, 0, Math.PI * 2);
+        rctx.fill();
+        const img = charImages[charId];
+        if (img && img.complete && img.naturalWidth > 0) {
+          rctx.save();
+          rctx.beginPath();
+          rctx.arc(ax, ay, radius, 0, Math.PI * 2);
+          rctx.clip();
+          rctx.drawImage(img, ax - radius, ay - radius, radius * 2, radius * 2);
+          rctx.restore();
+        }
+        rctx.strokeStyle = ringColor;
+        rctx.lineWidth = isMe ? 2.4 : 1.6;
+        rctx.beginPath();
+        rctx.arc(ax, ay, radius + 1, 0, Math.PI * 2);
+        rctx.stroke();
+        rctx.restore();
+      };
+
+      // Draw 3 rivals first, then player glowing ON TOP!
+      const rRad = midRaceSwapOpen ? 6.5 : 8;
+      for (const r of rivals) {
+        drawRadarAvatar(r.id, r.x, rRad, CHARS[r.id] ? CHARS[r.id].color : "#94a3b8", false);
+      }
+      drawRadarAvatar(playerCharId, chassis.position.x, midRaceSwapOpen ? 8.5 : 10.5, "#fde047", true);
+      rctx.restore();
+    }
+
+    // ① PROXIMITY EDGE RADAR (Left: Chasing Rival + Chase Storm Cloud | Right: Ahead Rival Target! Hidden while compact mid-swap drawer is open)
+    if (raceStarted && !raceFinished && !midRaceSwapOpen) {
+      const tMs = performance.now();
+      const baseMidY = Math.max(106, Math.min(H - 86, H * 0.44));
+
+      // Left edge: Chasing Rival Alert Bubble
+      if (edgeRadarState.behindRival) {
+        const br = edgeRadarState.behindRival;
+        const ch = CHARS[br.id];
+        const jx = br.danger ? Math.sin(tMs * 0.055) * 2.5 : 0;
+        const jy = br.danger ? Math.cos(tMs * 0.048) * 2.2 : Math.sin(tMs * 0.008) * 2.0;
+        const scale = br.danger ? 1.06 + Math.sin(tMs * 0.018) * 0.06 : 1.0;
+        const pillW = 92;
+        const pillH = 34;
+
+        rctx.save();
+        rctx.translate(8 + pillW * 0.5 + jx, baseMidY + jy);
+        rctx.scale(scale, scale);
+        rctx.translate(-pillW * 0.5, -pillH * 0.5);
+
+        rctx.fillStyle = br.danger ? "rgba(220, 38, 38, 0.94)" : "rgba(249, 115, 22, 0.90)";
+        rctx.strokeStyle = br.danger ? "#fef08a" : "#ffffff";
+        rctx.lineWidth = 2.4;
+        rctx.beginPath();
+        rctx.roundRect(0, 0, pillW, pillH, 17);
+        rctx.fill();
+        rctx.stroke();
+
+        // Rival portrait circle
+        const img = charImages[br.id];
+        rctx.fillStyle = "#ffffff";
+        rctx.beginPath();
+        rctx.arc(17, pillH / 2, 13, 0, Math.PI * 2);
+        rctx.fill();
+        if (img && img.complete && img.naturalWidth > 0) {
+          rctx.save();
+          rctx.beginPath();
+          rctx.arc(17, pillH / 2, 12, 0, Math.PI * 2);
+          rctx.clip();
+          rctx.drawImage(img, 5, pillH / 2 - 12, 24, 24);
+          rctx.restore();
+        }
+        rctx.fillStyle = "#ffffff";
+        rctx.font = "900 10.5px 'Pretendard', sans-serif";
+        rctx.textAlign = "left";
+        rctx.textBaseline = "middle";
+        const rTag = lang === "vi" ? `◀ ${br.meters}m sau!` : `◀ ${br.meters}m 뒤!!`;
+        rctx.fillText(ch ? (lang === "vi" ? ch.vi.slice(0, 5) : ch.ko) : "라이벌", 33, 11);
+        rctx.fillStyle = "#fef08a";
+        rctx.font = "900 11px 'Pretendard', sans-serif";
+        rctx.fillText(rTag, 33, 24);
+        rctx.restore();
+      }
+
+      // Left edge: Chase Storm Cloud Danger Alert (cleanly stacked below rival bubble if both active!)
+      if (edgeRadarState.cloudDistPx !== null) {
+        const cm = Math.max(1, Math.round(edgeRadarState.cloudDistPx / 28));
+        const urgent = edgeRadarState.cloudDistPx < 140;
+        const cy = edgeRadarState.behindRival ? baseMidY + 42 : baseMidY;
+        const pulse = 1 + Math.sin(tMs * (urgent ? 0.022 : 0.012)) * 0.06;
+        const pillW = 94;
+        const pillH = 30;
+        rctx.save();
+        rctx.translate(8 + pillW * 0.5, Math.min(H - 26, cy));
+        rctx.scale(pulse, pulse);
+        rctx.translate(-pillW * 0.5, -pillH * 0.5);
+        rctx.fillStyle = urgent ? "rgba(124, 58, 237, 0.96)" : "rgba(76, 29, 149, 0.88)";
+        rctx.strokeStyle = "#fde047";
+        rctx.lineWidth = 2.2;
+        rctx.beginPath();
+        rctx.roundRect(0, 0, pillW, pillH, 15);
+        rctx.fill();
+        rctx.stroke();
+        rctx.fillStyle = "#fef08a";
+        rctx.font = "900 11px 'Pretendard', sans-serif";
+        rctx.textAlign = "center";
+        rctx.textBaseline = "middle";
+        rctx.fillText(lang === "vi" ? `🌩️ Mây ${cm}m!` : `🌩️ 먹구름 ${cm}m!`, pillW / 2, pillH / 2 + 0.5);
+        rctx.restore();
+      }
+
+      // Right edge: Ahead Rival Target Radar Bubble
+      if (edgeRadarState.aheadRival) {
+        const ar = edgeRadarState.aheadRival;
+        const ch = CHARS[ar.id];
+        const bobY = Math.sin(tMs * 0.008 + 1.2) * 2.2;
+        const pillW = 92;
+        const pillH = 34;
+
+        rctx.save();
+        rctx.translate(W - pillW - 8, baseMidY - pillH * 0.5 + bobY);
+        rctx.fillStyle = "rgba(14, 165, 233, 0.90)";
+        rctx.strokeStyle = "#fef08a";
+        rctx.lineWidth = 2.2;
+        rctx.beginPath();
+        rctx.roundRect(0, 0, pillW, pillH, 17);
+        rctx.fill();
+        rctx.stroke();
+
+        const img = charImages[ar.id];
+        rctx.fillStyle = "#ffffff";
+        rctx.beginPath();
+        rctx.arc(pillW - 17, pillH / 2, 13, 0, Math.PI * 2);
+        rctx.fill();
+        if (img && img.complete && img.naturalWidth > 0) {
+          rctx.save();
+          rctx.beginPath();
+          rctx.arc(pillW - 17, pillH / 2, 12, 0, Math.PI * 2);
+          rctx.clip();
+          rctx.drawImage(img, pillW - 29, pillH / 2 - 12, 24, 24);
+          rctx.restore();
+        }
+        rctx.fillStyle = "#ffffff";
+        rctx.font = "900 10.5px 'Pretendard', sans-serif";
+        rctx.textAlign = "right";
+        rctx.textBaseline = "middle";
+        rctx.fillText(ch ? (lang === "vi" ? ch.vi.slice(0, 5) : ch.ko) : "라이벌", pillW - 33, 11);
+        rctx.fillStyle = "#fef08a";
+        rctx.font = "900 11px 'Pretendard', sans-serif";
+        rctx.fillText(lang === "vi" ? `${ar.meters}m trước ▶` : `${ar.meters}m 앞 ▶`, pillW - 33, 24);
+        rctx.restore();
+      }
     }
 
     // Screen-space 1st-place celebration FX: Golden Flash + Huge Podium Banner + Fireworks/Confetti!
@@ -4431,26 +6177,32 @@
   }
 
   function clearPendingStrokes() {
-    if (raceStarted || raceFinished) return;
+    if (raceFinished) return;
     pendingStrokes = [];
     rawStroke = [];
     isDrawing = false;
     slowmoBadge.hidden = true;
     updatePadActionButtons();
-    if (currentLegStrokes.length) drawPadThumbnail();
+    if (currentLegStrokes.length && !raceStarted) drawPadThumbnail();
     else clearDrawPad();
   }
 
   function applyPendingStrokes() {
-    if (!pendingStrokes.length || raceStarted || raceFinished) return;
+    if (!pendingStrokes.length || raceFinished) return;
     attachStrokes(pendingStrokes, false, null);
   }
 
   drawCanvas.addEventListener("pointerdown", (e) => {
-    if (raceStarted || raceFinished) return;
+    if (raceFinished) return;
     e.preventDefault();
     drawCanvas.setPointerCapture(e.pointerId);
     isDrawing = true;
+    if (raceStarted) {
+      pendingStrokes = [];
+      if (modeBanner) modeBanner.hidden = true;
+      slowmoBadge.hidden = false;
+      slowmoBadge.textContent = tr("slowmo");
+    }
     rawStroke = [padPoint(e)];
     renderPendingPad();
   });
@@ -4470,6 +6222,22 @@
     if (!isDrawing) return;
     if (e) e.preventDefault();
     isDrawing = false;
+    // ⚡ V19 Zero-Jump Instant Draw: lifting finger during active race IMMEDIATELY snaps new legs on!
+    if (raceStarted && !raceFinished) {
+      let pathLen = 0;
+      for (let i = 1; i < rawStroke.length; i += 1) {
+        pathLen += Math.hypot(rawStroke[i].x - rawStroke[i - 1].x, rawStroke[i].y - rawStroke[i - 1].y);
+      }
+      const strokeCopy = rawStroke.slice();
+      rawStroke = [];
+      slowmoBadge.hidden = true;
+      if (strokeCopy.length >= 2 && pathLen >= 14) {
+        attachStrokes([strokeCopy], false, null);
+      } else {
+        drawPadThumbnail();
+      }
+      return;
+    }
     if (rawStroke.length >= 2) {
       pendingStrokes.push(rawStroke.slice());
     }
@@ -4484,11 +6252,27 @@
   if (btnClearPad) btnClearPad.addEventListener("click", clearPendingStrokes);
   if (btnGoPad) btnGoPad.addEventListener("click", applyPendingStrokes);
   if (btnTurbo) btnTurbo.addEventListener("click", () => triggerCheerOrTurbo(false));
+  if (btnSwapLeg) {
+    btnSwapLeg.addEventListener("click", () => {
+      if (!raceStarted || raceFinished) return;
+      if (midRaceSwapOpen) closeMidRaceSwap();
+      else openMidRaceSwap();
+    });
+  }
+  if (telegraphBannerEl) {
+    telegraphBannerEl.addEventListener("click", () => {
+      if (!raceStarted || raceFinished) return;
+      if (activeTelegraph && activeTelegraph.preset && PRESETS[activeTelegraph.preset]) {
+        const key = activeTelegraph.preset;
+        attachStrokes(getPresetStrokes(key), true, PRESET_MODE_MAP[key] || null, PRESET_SHAPE_MAP[key] || null);
+      }
+    });
+  }
   raceCanvas.addEventListener("pointerdown", () => {
-    if (raceStarted && !raceFinished) triggerCheerOrTurbo(false);
+    if (raceStarted && !raceFinished && !isDrawing) triggerCheerOrTurbo(false);
   });
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Space" && raceStarted && !raceFinished) {
+    if (e.code === "Space" && raceStarted && !raceFinished && !isDrawing) {
       e.preventDefault();
       triggerCheerOrTurbo(false);
     }
@@ -4497,9 +6281,11 @@
   // ===== UI BUTTON WIRING =====
   document.querySelectorAll(".preset-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      if (raceStarted || raceFinished) return;
+      if (raceFinished) return;
       const key = btn.dataset.preset;
-      if (PRESETS[key]) attachStrokes([PRESETS[key]], true, PRESET_MODE_MAP[key] || null);
+      if (PRESETS[key]) {
+        attachStrokes(getPresetStrokes(key), true, PRESET_MODE_MAP[key] || null, PRESET_SHAPE_MAP[key] || null);
+      }
     });
   });
 
@@ -4601,6 +6387,11 @@
     legRender: LEG_RENDER_CONFIG,
     camera: CAMERA_CONFIG,
     items: ITEM_CONFIG,
+    segments: SEGMENT_CONFIG,
+    chaseCloud: CHASE_CLOUD_CONFIG,
+    hudImpact: HUD_IMPACT_CONFIG,
+    pureMotor: PURE_MOTOR_CONFIG,
+    shapeLabels: SHAPE_LABELS,
     strain: STRAIN_CONFIG,
     obstacles: OBSTACLE_CONFIG,
     courses: COURSE_DATA,
@@ -4630,6 +6421,7 @@
         rivalCharId,
         raceStarted,
         raceFinished,
+        midRaceSwapOpen,
         playerWon,
         playerX: Math.round(chassis ? chassis.position.x : 0),
         playerY: Math.round(chassis ? chassis.position.y : 0),
@@ -4643,6 +6435,7 @@
         starsCollected,
         swapCount,
         currentMode,
+        currentShapeKind,
         lastFeatures,
         springJumpCount,
         legStepCount,
@@ -4663,6 +6456,11 @@
         legPtsCount: currentLegPts.length,
         legRadius: Math.round(currentLegRadius),
         legAAngle: legA ? Number(legA.angle.toFixed(4)) : 0,
+        legBAngle: legB ? Number(legB.angle.toFixed(4)) : 0,
+        hasTwin180Legs: Boolean(legA && legB),
+        legPhaseDiffDeg: (legA && legB)
+          ? Math.round(((((legB.angle + legBPhaseOffset - legA.angle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) * (180 / Math.PI))
+          : 0,
         winCeremonySec: Number(winCeremonySec.toFixed(2)),
         winOverlayShown,
         winFireworkCount,
@@ -4675,6 +6473,9 @@
         isBehind,
         finalSpurtActive,
         activeHazard,
+        inWater,
+        waterCount: (courseItems.waters || []).length,
+        biomeGateCount: (courseItems.biomeGates || []).length,
         climbAssistCount,
         activeItemType,
         activeItemSec: Number(activeItemSec.toFixed(2)),
@@ -4684,6 +6485,32 @@
         droppedHoneyCount: (courseItems.droppedHoneys || []).length,
         hasGhost: Boolean(activeGhost),
         lastLegTitle,
+        activeSegmentType: activeSegment ? activeSegment.type : null,
+        activeSegmentIndex: currentSegmentIdx,
+        segmentLingerSec: Number(segmentLingerSec.toFixed(2)),
+        gapFallCount,
+        chaseCloud: {
+          active: chaseCloud.active,
+          x: Math.round(chaseCloud.x),
+          y: Math.round(chaseCloud.y),
+          distancePx: Math.round((chassis ? chassis.position.x : 110) - chaseCloud.x),
+          surging: chaseCloud.surging,
+          slowSec: Number(chaseCloud.slowSec.toFixed(2)),
+          hitCount: chaseCloud.hitCount,
+        },
+        courseSegmentTypes: (COURSES[courseIdx].segments || []).map((s) => s.type),
+        hudImpact: {
+          radarRendered,
+          behindRivalAlert: edgeRadarState.behindRival,
+          aheadRivalAlert: edgeRadarState.aheadRival,
+          cloudEdgeAlertPx: edgeRadarState.cloudDistPx,
+          overtakeCutinActive: overtakeCutin.timer > 0,
+          overtakeCutinText: overtakeCutin.text,
+          overtakeCutinCount,
+          telegraphType: activeTelegraph ? activeTelegraph.type : null,
+          swapBtnUrgent: Boolean(btnSwapLeg && btnSwapLeg.classList.contains("is-urgent")),
+          speedLinesActive,
+        },
         stageSize: {
           w: stageW,
           h: stageH,
@@ -4695,20 +6522,18 @@
     },
     triggerCheerOrTurbo: () => triggerCheerOrTurbo(true),
     drawPreset: (name) => {
-      if (PRESETS[name]) attachStrokes([PRESETS[name]], true, PRESET_MODE_MAP[name] || null);
+      if (PRESETS[name]) {
+        attachStrokes(getPresetStrokes(name), true, PRESET_MODE_MAP[name] || null, PRESET_SHAPE_MAP[name] || null);
+      }
     },
     drawCustomStroke: (pts) => attachStrokes([pts], false, null),
     drawCustomStrokes: (strokesArr) => attachStrokes(strokesArr, false, null),
     applyPendingStrokes,
     clearPendingStrokes,
+    openMidRaceSwap,
+    closeMidRaceSwap,
     teleportTo: (x, y) => {
-      const targetY = typeof y === "number" ? y : sampleTerrainY(x) - currentHubOffsetY - currentLegRadius - 6;
-      const dx = x - chassis.position.x;
-      const dy = targetY - chassis.position.y;
-      Body.translate(chassis, { x: dx, y: dy });
-      if (legA) Body.translate(legA, { x: dx, y: dy });
-      if (legB) Body.translate(legB, { x: dx, y: dy });
-      Body.setVelocity(chassis, { x: 0, y: 0 });
+      safeTeleportPlayer(x, typeof y === "number" ? y : null, 0, 0);
     },
     stepPhysics: (frames = 60) => {
       for (let i = 0; i < frames; i += 1) stepSimulation(1 / 60);

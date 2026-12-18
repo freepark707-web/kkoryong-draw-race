@@ -386,38 +386,141 @@ html, body {
   padding-bottom: 10px;
 }
 
-.arcade-shell.is-racing .top-bar {
-  padding: 5px 10px;
+.arcade-shell.is-racing {
+  padding: 6px 8px 8px;
+  gap: 6px;
 }
 
-.arcade-shell.is-racing .brand img {
-  width: 30px;
-  height: 30px;
-}
-
-.arcade-shell.is-racing .brand-text small {
-  display: none;
-}
-
-.arcade-shell.is-racing .race-hud {
-  padding: 5px 10px;
-  gap: 4px;
-}
-
+/* 🧹 V19 FOCUS DIET: Hide ALL duplicate outer chrome during live racing! */
+.arcade-shell.is-racing .top-bar,
+.arcade-shell.is-racing .race-hud,
 .arcade-shell.is-racing .course-tabs {
-  display: none;
+  display: none !important;
 }
 
+/* ⚡ V19 ZERO-JUMP ALWAYS-LIVE INSTANT DRAW DOCK (Draw & lift finger -> INSTANT leg swap, 0 layout jump!) */
 .arcade-shell.is-racing .control-deck {
+  display: grid !important;
+  grid-template-columns: 1fr;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.arcade-shell.is-racing .pad-column {
+  padding: 6px;
+  border-radius: 15px;
+  gap: 0;
+  border-color: #f472b6;
+  box-shadow: 0 4px 14px rgba(236, 72, 153, 0.14);
+}
+
+.arcade-shell.is-racing .pad-header,
+.arcade-shell.is-racing .pad-actions,
+.arcade-shell.is-racing .char-dock-block,
+.arcade-shell.is-racing .restart-dock-btn,
+.arcade-shell.is-racing .dock-label {
   display: none !important;
+}
+
+.arcade-shell.is-racing .draw-pad-box {
+  height: 106px;
+  min-height: 106px;
+  max-height: 106px;
+  aspect-ratio: auto;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.arcade-shell.is-racing #draw-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.arcade-shell.is-racing .draw-pad-box.is-telegraph {
+  border-color: #f97316;
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.78), 0 4px 16px rgba(236, 72, 153, 0.42);
+  animation: swap-urgent-pulse 0.65s ease-in-out infinite;
+}
+
+.arcade-shell.is-racing .side-dock {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  gap: 0;
+}
+
+.arcade-shell.is-racing .preset-grid {
+  gap: 6px;
+}
+
+.arcade-shell.is-racing .preset-btn {
+  flex-direction: row;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  border-radius: 11px;
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 2px 8px rgba(39, 31, 62, 0.07);
 }
 
 .arcade-shell.is-racing .stage-wrap {
   flex: 1 1 auto;
-  min-height: 340px;
+  min-height: 360px;
   aspect-ratio: auto;
   width: 100%;
   box-shadow: 0 14px 36px rgba(39, 31, 62, 0.22);
+}
+
+.arcade-shell.is-racing .race-bar {
+  padding: 5px 8px;
+  border-radius: 13px;
+  gap: 4px;
+  border-width: 1.5px;
+}
+
+.arcade-shell.is-racing .race-bar-row {
+  grid-template-columns: 1fr auto;
+}
+
+.arcade-shell.is-racing .race-swap-btn {
+  display: none !important;
+}
+
+.arcade-shell.is-racing .turbo-btn {
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+
+.arcade-shell.is-racing .race-redraw-btn {
+  padding: 6px 10px;
+  font-size: 11.5px;
+  border-radius: 10px;
+}
+
+@media (min-width: 720px) {
+  .arcade-shell.is-racing .control-deck {
+    grid-template-columns: 1fr 230px;
+    align-items: stretch;
+  }
+  .arcade-shell.is-racing .draw-pad-box {
+    height: 112px;
+    min-height: 112px;
+    max-height: 112px;
+  }
+  .arcade-shell.is-racing .side-dock {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .arcade-shell.is-racing .preset-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+  }
 }
 
 .race-bar {
@@ -433,9 +536,51 @@ html, body {
 
 .race-bar-row {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px;
   align-items: center;
+}
+
+.race-swap-btn {
+  border: 2px solid #c084fc;
+  border-radius: 13px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #ffffff;
+  background: linear-gradient(135deg, #8b5cf6, #ec4899);
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.34);
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.race-swap-btn.is-open {
+  background: linear-gradient(135deg, #475569, #334155);
+  border-color: #cbd5e1;
+  animation: none;
+}
+
+.race-swap-btn.is-urgent {
+  border-color: #fef08a;
+  background: linear-gradient(135deg, #f97316, #ec4899, #8b5cf6);
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.72), 0 6px 20px rgba(236, 72, 153, 0.55);
+  animation: swap-urgent-pulse 0.62s ease-in-out infinite;
+}
+
+@keyframes swap-urgent-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.55), 0 4px 14px rgba(236, 72, 153, 0.42);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(253, 224, 71, 0.92), 0 6px 24px rgba(236, 72, 153, 0.72);
+    filter: brightness(1.1);
+  }
+}
+
+.race-swap-btn:active {
+  transform: scale(0.96);
 }
 
 .race-redraw-btn {
@@ -483,45 +628,85 @@ html, body {
 
 .rank-hud {
   position: absolute;
-  top: 9px;
+  top: 52px;
   left: 10px;
   z-index: 4;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 11px;
+  padding: 5px 13px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.93);
-  border: 2px solid #f59e0b;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  background: linear-gradient(135deg, #fef9c3, #fde047);
+  border: 2.5px solid #f59e0b;
+  box-shadow: 0 5px 16px rgba(245, 158, 11, 0.36);
   pointer-events: none;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 900;
-  color: #1e293b;
+  color: #78350f;
+  transform-origin: left top;
+}
+
+.arcade-shell.is-mid-swap .rank-hud {
+  top: 41px;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.rank-hud.rank-2 {
+  background: linear-gradient(135deg, #f1f5f9, #e0f2fe);
+  border-color: #38bdf8;
+  color: #0c4a6e;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
+}
+
+.rank-hud.rank-3 {
+  background: linear-gradient(135deg, #ffedd5, #fed7aa);
+  border-color: #f97316;
+  color: #9a3412;
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.32);
+}
+
+.rank-hud.rank-4,
+.rank-hud.is-behind.rank-4 {
+  background: linear-gradient(135deg, #fee2e2, #fecaca);
+  border-color: #ef4444;
+  color: #991b1b;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.52);
+}
+
+.rank-hud.is-pop {
+  animation: rank-pop 0.44s cubic-bezier(0.22, 1.55, 0.36, 1);
+}
+
+@keyframes rank-pop {
+  0% { transform: scale(1); }
+  38% { transform: scale(1.2) rotate(-2deg); }
+  72% { transform: scale(0.96) rotate(1.5deg); }
+  100% { transform: scale(1) rotate(0deg); }
 }
 
 .rank-hud.is-behind {
-  background: linear-gradient(135deg, #fee2e2, #fff1f2);
   border-color: #ef4444;
-  color: #b91c1c;
-  box-shadow: 0 0 16px rgba(239, 68, 68, 0.45);
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.42);
 }
 
 .rank-hud.is-turbo {
-  background: linear-gradient(135deg, #fef08a, #fde047);
-  border-color: #f97316;
-  color: #9a3412;
-  box-shadow: 0 0 20px rgba(249, 115, 22, 0.65);
+  background: linear-gradient(135deg, #fef08a, #f97316);
+  border-color: #ffffff;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 0 22px rgba(249, 115, 22, 0.7);
 }
 
 .rank-gap {
   font-variant-numeric: tabular-nums;
-  opacity: 0.9;
+  opacity: 0.92;
+  font-size: 12px;
 }
 
 .spurt-badge {
   position: absolute;
-  top: 9px;
+  top: 50px;
   right: 10px;
   z-index: 4;
   padding: 4px 11px;
@@ -595,18 +780,19 @@ html, body {
 
 .slowmo-badge {
   position: absolute;
-  top: 10px;
+  bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(39, 31, 62, 0.86);
+  background: rgba(39, 31, 62, 0.88);
   color: #fef08a;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
-  padding: 5px 14px;
+  padding: 4px 13px;
   border-radius: 999px;
   border: 1.5px solid #fde047;
+  white-space: nowrap;
   pointer-events: none;
-  z-index: 4;
+  z-index: 5;
 }
 
 .hint-banner {
@@ -989,7 +1175,7 @@ html, body {
 
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
 }
 
@@ -1096,16 +1282,19 @@ html, body {
   top: 22%;
   left: 50%;
   transform: translate(-50%, -50%);
-  padding: 10px 24px;
+  padding: 7px 16px;
+  max-width: 90%;
   border-radius: 999px;
-  border: 3px solid #ffffff;
+  border: 2.5px solid #ffffff;
   color: #ffffff;
-  font-size: 24px;
+  font-size: clamp(13px, 3.5vw, 18px);
   font-weight: 900;
   letter-spacing: -0.02em;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   pointer-events: none;
   z-index: 6;
   animation: mode-pop 0.34s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
@@ -1291,4 +1480,141 @@ html, body {
   color: #166534;
   font-size: 11px;
   font-weight: 800;
+}
+
+/* Segmented Level HUD Badge (Course 1 uphill -> gap -> downhill + Chase Cloud warning) */
+.segment-hud {
+  position: absolute;
+  top: 50px;
+  right: 10px;
+  z-index: 4;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.93);
+  border: 2px solid #10b981;
+  color: #065f46;
+  font-size: 11px;
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.arcade-shell.is-mid-swap .segment-hud {
+  top: 40px;
+  font-size: 10.5px;
+  padding: 3px 9px;
+}
+
+.segment-hud:not([hidden]) ~ .spurt-badge {
+  top: 80px;
+}
+
+.arcade-shell.is-mid-swap .segment-hud:not([hidden]) ~ .spurt-badge {
+  top: 66px;
+}
+
+/* ③ Overtake / Overtaken 1s Comic Cut-In Stamp */
+.overtake-cutin {
+  position: absolute;
+  top: 94px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  padding: 7px 18px;
+  border-radius: 999px;
+  border: 3px solid #ffffff;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.38);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+
+.arcade-shell.is-mid-swap .overtake-cutin {
+  top: 72px;
+  font-size: 13.5px;
+  padding: 5px 14px;
+}
+
+.overtake-cutin.is-gain {
+  background: linear-gradient(135deg, #f59e0b 0%, #ec4899 58%, #8b5cf6 100%);
+  animation: cutin-slam-gain 0.36s cubic-bezier(0.22, 1.5, 0.36, 1) forwards;
+}
+
+.overtake-cutin.is-loss {
+  background: linear-gradient(135deg, #dc2626 0%, #f97316 100%);
+  animation: cutin-slam-loss 0.42s ease-out forwards;
+}
+
+@keyframes cutin-slam-gain {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.45) rotate(-6deg); }
+  65% { opacity: 1; transform: translateX(-50%) scale(1.14) rotate(2deg); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1) rotate(-1.5deg); }
+}
+
+@keyframes cutin-slam-loss {
+  0% { opacity: 0; transform: translateX(-50%) scale(1.25); }
+  25% { opacity: 1; transform: translateX(-54%) scale(1.06) rotate(-3deg); }
+  50% { transform: translateX(-46%) scale(1.04) rotate(3deg); }
+  75% { transform: translateX(-52%) scale(1.01) rotate(-1.5deg); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1) rotate(0deg); }
+}
+
+/* ④ Clickable Upcoming Segment / Cliff Telegraph Pill */
+.telegraph-banner {
+  position: absolute;
+  bottom: 12px;
+  right: 10px;
+  z-index: 7;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 2.5px solid #fef08a;
+  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 58%, #f97316 100%);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 6px 20px rgba(236, 72, 153, 0.52);
+  animation: telegraph-bounce 0.68s ease-in-out infinite;
+}
+
+.telegraph-banner:active {
+  transform: scale(0.95);
+}
+
+@keyframes telegraph-bounce {
+  0%, 100% {
+    box-shadow: 0 4px 14px rgba(236, 72, 153, 0.45), 0 0 0 2px rgba(254, 240, 138, 0.55);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 8px 24px rgba(236, 72, 153, 0.78), 0 0 0 5px rgba(254, 240, 138, 0.92);
+    filter: brightness(1.1);
+  }
+}
+
+.segment-hud.is-gap {
+  border-color: #8b5cf6;
+  color: #5b21b6;
+  background: rgba(245, 243, 255, 0.95);
+}
+
+.segment-hud.is-downhill {
+  border-color: #0ea5e9;
+  color: #075985;
+  background: rgba(240, 249, 255, 0.95);
+}
+
+.segment-hud.is-danger {
+  border-color: #ef4444;
+  color: #ffffff;
+  background: linear-gradient(135deg, #7c3aed, #ef4444);
+  animation: tension-pulse 0.55s ease-in-out infinite;
 }

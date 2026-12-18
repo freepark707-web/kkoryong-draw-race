@@ -74,7 +74,10 @@
           <span id="rank-badge" class="rank-badge">🥇 1등</span>
           <span id="rank-gap" class="rank-gap">0m</span>
         </div>
+        <div id="segment-hud" class="segment-hud" hidden>⛰️ 1/3 오르막 · 긴 다리 유리!</div>
         <div id="spurt-badge" class="spurt-badge" hidden>🔥 막판 스퍼트!! · NƯỚC RÚT!!</div>
+        <div id="overtake-cutin" class="overtake-cutin" aria-live="polite" hidden></div>
+        <button type="button" id="telegraph-banner" class="telegraph-banner" hidden></button>
         <div id="item-banner" class="item-banner" aria-live="polite" hidden></div>
         <div id="slowmo-badge" class="slowmo-badge" hidden>⏱️ 다리 변신 중! · Đang vẽ chân...</div>
         <div id="mode-banner" class="mode-banner" aria-live="polite" hidden></div>
@@ -127,8 +130,11 @@
           <button type="button" id="btn-turbo" class="turbo-btn">
             <span id="turbo-btn-lbl">⚡ 응원 탭! 힘내라! · Cổ vũ!</span>
           </button>
-          <button type="button" id="btn-restart-race" class="race-redraw-btn" title="다시 그리기">
-            ✏️ <span id="redraw-lbl">다시 그리기</span>
+          <button type="button" id="btn-swap-leg" class="race-swap-btn" title="달리는 중 다리 바꾸기">
+            ✏️ <span id="swap-leg-lbl">다리 변신!</span>
+          </button>
+          <button type="button" id="btn-restart-race" class="race-redraw-btn" title="처음부터 다시">
+            🔄 <span id="redraw-lbl">처음</span>
           </button>
         </div>
       </section>
@@ -154,12 +160,13 @@
             <span class="dock-label" id="preset-lbl">원터치 모양 · Mẫu nhanh</span>
             <div class="preset-grid">
               <button type="button" class="preset-btn" data-preset="wheel" title="바퀴">⭕ <span id="p-wheel">바퀴</span></button>
-              <button type="button" class="preset-btn" data-preset="hook" title="계단 갈고리">🪝 <span id="p-hook">갈고리</span></button>
-              <button type="button" class="preset-btn" data-preset="zigzag" title="번개 다리">⚡ <span id="p-zig">번개</span></button>
+              <button type="button" class="preset-btn" data-preset="hook" title="긴 다리">🦵 <span id="p-hook">긴다리</span></button>
+              <button type="button" class="preset-btn" data-preset="spider" title="6발 거미">🕷️ <span id="p-spider">6발</span></button>
+              <button type="button" class="preset-btn" data-preset="zigzag" title="스프링">⚡ <span id="p-zig">스프링</span></button>
             </div>
           </div>
 
-          <div class="dock-section">
+          <div class="dock-section char-dock-block">
             <span class="dock-label" id="char-lbl">캐릭터 · Nhân vật</span>
             <div class="char-grid">
               <button type="button" class="char-btn is-active" data-char="kkoryong" title="꼬룡이">
