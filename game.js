@@ -1,0 +1,2710 @@
+(function () {
+  "use strict";
+
+  const { Engine, World, Bodies, Body, Composite, Constraint, Events, Vector } = window.Matter;
+
+  // ===== CHARACTERS (100% Official Master Assets — Rule 16 & Rule 17) =====
+  const CHARS = {
+    kkoryong:   { id: "kkoryong",   ko: "꼬룡이", vi: "Kkoryong",   color: "#10b981", legColor: "#34d399", src: "assets/chars/kkoryong.png" },
+    ttungryong: { id: "ttungryong", ko: "뚱룡이", vi: "Ttungryong", color: "#ec4899", legColor: "#f472b6", src: "assets/chars/ttungryong.png" },
+    gwiryeong:  { id: "gwiryeong",  ko: "귀룡이", vi: "Gwiryeong",  color: "#3b82f6", legColor: "#60a5fa", src: "assets/chars/gwiryeong.png" },
+    naryong:    { id: "naryong",    ko: "나룡이", vi: "Naryong",    color: "#f59e0b", legColor: "#fbbf24", src: "assets/chars/naryong.png" },
+  };
+  const CHAR_IDS = ["kkoryong", "ttungryong", "gwiryeong", "naryong"];
+  const charImages = {};
+  for (const id of CHAR_IDS) {
+    const img = new Image();
+    img.src = CHARS[id].src;
+    charImages[id] = img;
+  }
+
+  // ===== I18N (한·베 / 한국어 / Tiếng Việt) =====
+  let lang = "both";
+  try {
+    const saved = localStorage.getItem("kkoryong-draw-lang");
+    if (["both", "ko", "vi"].includes(saved)) lang = saved;
+  } catch (_) {}
+
+  const I18N = {
+    both: {
+      title: "꼬룡이 그려서 달린다!",
+      sub: "손으로 다리를 그려 장애물을 넘어라! · Vẽ chân chạy đua!",
+      c0: "🌈 1. 무지개 언덕",
+      c1: "🍩 2. 도넛 터널",
+      c2: "👑 3. 전설 코스",
+      slowmo: "⏱️ 다리 변신 중! · Đang vẽ chân...",
+      hintStart: "👇 아래 네모에 다리를 쓱 그려보세요! · Vẽ chân ở ô bên dưới!",
+      hintLow: "💡 낮아요! 작게 그려봐! · Thấp quá! Vẽ nhỏ lại!",
+      hintStairs: "🪝 계단! 갈고리처럼 그려봐! · Cầu thang! Vẽ móc nhé!",
+      padTitle: "✏️ 여기에 다리 그리기! (달리는 중 언제든 변신!)",
+      padTitle: "✏️ 다리를 여러 번 그린 뒤 [출발!] 누르세요!",
+      padWater: "여러 선 그리기 가능!",
+      clearLbl: "지우기 · Xóa",
+      goStartLbl: "출발! · Chạy!",
+      goSwapLbl: "변신! · Đổi chân!",
+      presetLbl: "원터치 모양 · Mẫu nhanh",
+      pWheel: "바퀴", pHook: "갈고리", pZig: "번개",
+      charLbl: "캐릭터 · Nhân vật",
+      restartLbl: "처음부터 · Chơi lại",
+      winBadge: "🏆 1등 우승! · VỀ NHẤT!",
+      loseBadge: "🥈 아깝다 2등! · VỀ NHÌ!",
+      legLbl: "내 전설의 다리 · Chân đã vẽ",
+      fmTime: "기록 · Giờ", fmStars: "별 · Sao", fmSwaps: "변신 · Đổi",
+      newBest: "🎉 신기록 달성! · Kỷ lục mới!",
+      nextBtn: "다음 코스 · Màn tiếp →",
+      retryBtn: "🔄 다시 달리기 · Chơi lại",
+    },
+    ko: {
+      title: "꼬룡이 그려서 달린다!",
+      sub: "손으로 다리를 그려 장애물을 넘어라!",
+      c0: "🌈 1. 무지개 언덕",
+      c1: "🍩 2. 도넛 터널",
+      c2: "👑 3. 전설 코스",
+      slowmo: "⏱️ 슬로우모션! 새 다리 그리는 중...",
+      hintStart: "👇 아래 네모에 다리를 쓱 그려서 출발하세요!",
+      hintLow: "💡 천장이 낮아요! 다리를 작게 그려봐요!",
+      hintStairs: "🪝 계단 등장! 갈고리 모양이 잘 올라가요!",
+      padTitle: "✏️ 다리를 여러 번 그린 뒤 [출발!] 누르세요!",
+      padWater: "여러 선 그리기 가능!",
+      clearLbl: "지우기",
+      goStartLbl: "출발!",
+      goSwapLbl: "변신!",
+      presetLbl: "원터치 모양",
+      pWheel: "바퀴", pHook: "갈고리", pZig: "번개",
+      charLbl: "꼬룡이 친구들",
+      restartLbl: "처음부터",
+      winBadge: "🏆 1등 우승!",
+      loseBadge: "🥈 아깝다 2등!",
+      legLbl: "내가 그린 다리",
+      fmTime: "기록", fmStars: "별", fmSwaps: "변신",
+      newBest: "🎉 코스 신기록 달성!",
+      nextBtn: "다음 코스 →",
+      retryBtn: "🔄 다시 달리기",
+    },
+    vi: {
+      title: "Vẽ Chân Chạy Đua!",
+      sub: "Tự vẽ chân cho Kkoryong vượt chướng ngại vật!",
+      c0: "🌈 1. Đồi Cầu Vồng",
+      c1: "🍩 2. Đường Hầm",
+      c2: "👑 3. Đường Vô Địch",
+      slowmo: "⏱️ Quay chậm! Đang vẽ chân mới...",
+      hintStart: "👇 Hãy vẽ hình đôi chân ở ô bên dưới để chạy!",
+      hintLow: "💡 Trần thấp quá! Hãy vẽ chân nhỏ lại nhé!",
+      hintStairs: "🪝 Cầu thang kìa! Vẽ hình móc leo siêu nhanh!",
+      padTitle: "✏️ Vẽ nhiều nét xong bấm [Chạy!] nhé!",
+      padWater: "Vẽ được nhiều nét!",
+      clearLbl: "Xóa",
+      goStartLbl: "Chạy!",
+      goSwapLbl: "Đổi chân!",
+      presetLbl: "Mẫu vẽ nhanh",
+      pWheel: "Bánh xe", pHook: "Móc leo", pZig: "Tia chớp",
+      charLbl: "Nhân vật",
+      restartLbl: "Chơi lại",
+      winBadge: "🏆 VỀ NHẤT RỒI!",
+      loseBadge: "🥈 VỀ NHÌ! THỬ LẠI NHÉ!",
+      legLbl: "Đôi chân bạn đã vẽ",
+      fmTime: "Thời gian", fmStars: "Sao", fmSwaps: "Đổi chân",
+      newBest: "🎉 Kỷ lục mới cho màn này!",
+      nextBtn: "Màn tiếp theo →",
+      retryBtn: "🔄 Chơi lại",
+    },
+  };
+  const tr = (k) => (I18N[lang] && I18N[lang][k]) || I18N.both[k] || k;
+
+  // ===== AUDIO ENGINE (Web Audio SFX + Authentic KO & Google Northern Hanoi VI MP3s) =====
+  let soundOn = true;
+  try {
+    if (localStorage.getItem("kkoryong-draw-sound") === "0") soundOn = false;
+  } catch (_) {}
+  let audioCtx = null;
+  let activeVoice = null;
+  let voiceTimer = 0;
+
+  function ensureCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function tone(freq, dur = 0.12, type = "sine", vol = 0.13, delay = 0, slide = null) {
+    if (!soundOn) return;
+    const ctx = ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(slide, now + dur);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  function sfxSwap() {
+    tone(360, 0.1, "triangle", 0.14, 0, 740);
+    tone(660, 0.12, "sine", 0.1, 0.05, 990);
+  }
+  function sfxStar(n) {
+    const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+    const f = scale[n % scale.length];
+    tone(f, 0.14, "sine", 0.14, 0, f * 1.15);
+    tone(f * 1.5, 0.14, "triangle", 0.08, 0.04);
+  }
+  function sfxBounce() {
+    tone(220, 0.22, "sine", 0.16, 0, 680);
+  }
+  function sfxBoost() {
+    tone(420, 0.25, "sawtooth", 0.08, 0, 1120);
+  }
+  function sfxGrunt(intensity = 0.5) {
+    // Cute cartoon "끙~!" / "으으~!" strain vocal wobble (kid-friendly, never scary)
+    const base = 170 + intensity * 45;
+    tone(base, 0.16, "triangle", 0.11, 0, base * 0.84);
+    tone(base * 1.18, 0.14, "sine", 0.07, 0.07, base * 1.32);
+  }
+  function sfxWin() {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, 0.24, "triangle", 0.14, i * 0.08));
+  }
+  function sfxLose() {
+    [440, 392, 330, 293.66].forEach((f, i) => tone(f, 0.2, "sine", 0.11, i * 0.1));
+  }
+
+  function speakVoice(key) {
+    if (!soundOn) return;
+    window.clearTimeout(voiceTimer);
+    if (activeVoice) {
+      try { activeVoice.pause(); activeVoice.currentTime = 0; } catch (_) {}
+      activeVoice = null;
+    }
+    const queue = lang === "ko"
+      ? [`assets/audio/ko_${key}.mp3`]
+      : lang === "vi"
+        ? [`assets/audio/vi_${key}.mp3`]
+        : [`assets/audio/ko_${key}.mp3`, `assets/audio/vi_${key}.mp3`];
+    let i = 0;
+    const next = () => {
+      if (!soundOn || i >= queue.length) return;
+      const a = new Audio(queue[i++]);
+      a.volume = 0.88;
+      activeVoice = a;
+      a.onended = () => {
+        if (activeVoice === a && i < queue.length) voiceTimer = window.setTimeout(next, 90);
+      };
+      a.play().catch(() => {});
+    };
+    next();
+  }
+
+  // ===== MOVEMENT MODE CONFIG (Exposed for easy tuning: window.KKORYONG_DRAW_RACE.config) =====
+  const MODE_CONFIG = {
+    wheel: {
+      id: "wheel",
+      icon: "⭕",
+      color: "#0ea5e9",
+      label: { both: "⭕ 바퀴! · Bánh xe!", ko: "⭕ 바퀴!", vi: "⭕ Bánh xe!" },
+      speed: 5.9,
+      motorOmega: 0.20,
+      traction: 0.0054,
+      restitution: 0.04,
+      friction: 0.96,
+      jumpImpulse: 0,
+      jumpIntervalMs: 0,
+      strideForce: 0,
+      strideIntervalMs: 0,
+      strideLift: 0,
+    },
+    spring: {
+      id: "spring",
+      icon: "🌀",
+      color: "#a855f7",
+      label: { both: "🌀 스프링! · Lò xo!", ko: "🌀 스프링!", vi: "🌀 Lò xo!" },
+      speed: 5.2,
+      motorOmega: 0.04,
+      traction: 0.0034,
+      restitution: 0.48,
+      friction: 0.72,
+      jumpImpulse: 8.8,
+      jumpIntervalMs: 650,
+      strideForce: 0,
+      strideIntervalMs: 0,
+      strideLift: 0,
+    },
+    legs: {
+      id: "legs",
+      icon: "🦵",
+      color: "#10b981",
+      label: { both: "🦵 다리! · Đôi chân!", ko: "🦵 다리!", vi: "🦵 Đôi chân!" },
+      speed: 4.9,
+      motorOmega: 0.145,
+      traction: 0.0040,
+      restitution: 0.06,
+      friction: 1.0,
+      jumpImpulse: 0,
+      jumpIntervalMs: 0,
+      strideForce: 0.0058,
+      strideIntervalMs: 320,
+      strideLift: 2.35,
+    },
+    chaos: {
+      id: "chaos",
+      icon: "💥",
+      color: "#f97316",
+      label: { both: "💥 카오스! · Hỗn loạn!", ko: "💥 카오스!", vi: "💥 Hỗn loạn!" },
+      speed: 3.5,
+      motorOmega: 0.16,
+      traction: 0.0038,
+      restitution: 0.26,
+      friction: 0.90,
+      jumpImpulse: 0,
+      jumpIntervalMs: 0,
+      strideForce: 0,
+      strideIntervalMs: 0,
+      strideLift: 0,
+    },
+  };
+
+  // ===== RIVAL AI CONFIG (Randomly uses ALL 4 modes so player can genuinely WIN or LOSE!) =====
+  const RIVAL_CONFIG = {
+    modes: ["wheel", "spring", "legs", "chaos"],
+    swapMinSec: 3.0,
+    swapMaxSec: 5.5,
+    modeSpeedMult: {
+      wheel: 1.24,
+      spring: 1.06,
+      legs: 0.98,
+      chaos: 0.66,
+    },
+    chaosShape: [
+      { x: -34, y: -14 }, { x: -4, y: 26 }, { x: 24, y: -22 }, { x: 38, y: 18 },
+    ],
+    legsShape: [
+      { x: -24, y: 30 }, { x: -10, y: 0 }, { x: 10, y: 0 }, { x: 24, y: 30 },
+    ],
+  };
+
+  // Explicit mapping for the 3 template buttons
+  const PRESET_MODE_MAP = {
+    wheel: "wheel",
+    hook: "legs",
+    zigzag: "spring",
+  };
+
+  // ===== PRESET LEG SHAPES (Normalized around (0,0), radius ~48) =====
+  const PRESETS = {
+    wheel: (() => {
+      const pts = [];
+      for (let i = 0; i <= 12; i += 1) {
+        const a = (Math.PI * 2 * i) / 12;
+        pts.push({ x: Math.cos(a) * 44, y: Math.sin(a) * 44 });
+      }
+      return pts;
+    })(),
+    hook: [
+      { x: 0, y: 0 }, { x: 16, y: 12 }, { x: 34, y: 24 },
+      { x: 52, y: 28 }, { x: 58, y: 10 }, { x: 52, y: -12 },
+    ],
+    zigzag: [
+      { x: -16, y: -44 }, { x: 20, y: -22 }, { x: -20, y: 0 },
+      { x: 20, y: 22 }, { x: -16, y: 44 },
+    ],
+  };
+
+  // ===== ① LEG ZONE CONFIG (Strictly keeps drawn shapes BELOW character's feet!) =====
+  const LEG_ZONE_CONFIG = {
+    hubOffsetY: 18,        // Foot-level anchor for legs & spring (extends downward only!)
+    wheelHubOffsetY: 36,   // Lower anchor for rotating wheel/chaos so top edge stays under feet
+    maxWidth: 76,          // Hard horizontal bound of drawn leg area
+    maxHeight: 48,         // Hard vertical bound strictly below feet
+    wheelRadiusMax: 30,    // Hard max radius for circular wheel
+    chaosRadiusMax: 30,    // Hard max radius for rotating chaos polygon
+  };
+
+  // ===== ② CHARACTER STRAIN ("끙끙 상태") CONFIG =====
+  const STRAIN_CONFIG = {
+    triggerSec: 0.45,      // Blocked/slow duration before entering 끙끙 state
+    speedThreshold: 1.05,  // Forward vx below this counts as struggling
+    rampSec: 0.95,         // Fast visible ramp to full crimson blush & shiver
+    recoverRate: 2.6,      // Recovery speed once moving forward again
+    shakeAmpPx: 5.5,       // Clearly visible cute body shiver
+    shakeFreqHz: 28,       // Shiver frequency
+    minBlushAlpha: 0.34,   // Immediately noticeable rosy flush on entry
+    maxBlushAlpha: 0.78,   // Vivid comic crimson face tint at peak strain!
+    sweatIntervalMs: 210,  // Flying blue sweat droplets + steam puffs
+    gruntIntervalMs: 740,  // Cute WebAudio "끙~!" interval
+    autoHopSec: 3.4,       // Kid-safe friendly hop if stuck too long
+  };
+
+  // ===== ③ OBSTACLE / TRAP CONFIG (9 kid-friendly types, all data-driven!) =====
+  const OBSTACLE_CONFIG = {
+    step:   { ko: "턱",         vi: "Bậc",       fill: "#fb923c", stroke: "#ea580c", friction: 0.98, restitution: 0.05 },
+    slope:  { ko: "경사",       vi: "Dốc",       fill: "#34d399", stroke: "#059669", friction: 0.95, restitution: 0.05 },
+    wall:   { ko: "벽",         vi: "Tường",     fill: "#f472b6", stroke: "#db2777", friction: 0.95, restitution: 0.08 },
+    gap:    { ko: "틈",         vi: "Hố nhỏ",    fill: "#c084fc", stroke: "#9333ea", cushionBoostY: -8.8 },
+    ice:    { ko: "미끄럼",     vi: "Trượt băng",fill: "#7dd3fc", stroke: "#0284c7", friction: 0.03, slipBoostX: 0.0016 },
+    sticky: { ko: "끈끈이",     vi: "Dính",      fill: "#f59e0b", stroke: "#b45309", dampingX: 0.85, maxSpeed: 1.6 },
+    bounce: { ko: "통통이",     vi: "Nhún",      fill: "#10b981", stroke: "#047857", boostY: -11.4 },
+    wind:   { ko: "바람",       vi: "Gió",       fill: "#38bdf8", stroke: "#0369a1", defaultForceX: -0.0022 },
+    moving: { ko: "움직이는블록", vi: "Khối chạy", fill: "#a78bfa", stroke: "#6d28d9", friction: 0.98 },
+  };
+
+  // Declarative course definitions (Longer thrilling courses + escalating obstacles covering all 9 types!)
+  const COURSE_DATA = [
+    {
+      id: "rainbow",
+      finishX: 5200,
+      floorY: 320,
+      skyTop: "#7dd3fc",
+      skyBot: "#fef9c3",
+      groundTop: "#34d399",
+      groundBody: "#059669",
+      rivalSpeed: 238,
+      obstacles: [
+        { type: "step",   x: 920,  w: 64,  h: 26, steps: 2 },
+        { type: "ice",    x: 1840, w: 360, h: 14 },
+        { type: "slope",  x: 2740, w: 340, rise: 82, flatAfter: 260 },
+        { type: "bounce", x: 3960, w: 88,  h: 18 },
+      ],
+      stars: [[480, 255], [960, 210], [1840, 255], [2900, 190], [3220, 170], [3980, 125], [4680, 245]],
+    },
+    {
+      id: "donut",
+      finishX: 5800,
+      floorY: 320,
+      skyTop: "#fbcfe8",
+      skyBot: "#fef3c7",
+      groundTop: "#f472b6",
+      groundBody: "#db2777",
+      rivalSpeed: 254,
+      obstacles: [
+        { type: "sticky", x: 1020, w: 280, h: 14 },
+        { type: "wind",   x: 2220, w: 360, h: 150, forceX: -0.0024 },
+        { type: "wall",   x: 3420, w: 46,  h: 72 },
+        { type: "moving", x: 4580, w: 130, h: 20, axis: "y", range: 34, speedHz: 0.55 },
+      ],
+      stars: [[520, 255], [1040, 235], [2240, 230], [3420, 185], [4580, 185], [5280, 245]],
+    },
+    {
+      id: "legend",
+      finishX: 6400,
+      floorY: 320,
+      skyTop: "#a5b4fc",
+      skyBot: "#fde68a",
+      groundTop: "#8b5cf6",
+      groundBody: "#6d28d9",
+      rivalSpeed: 270,
+      obstacles: [
+        { type: "gap",    x: 960,  w: 160, depth: 74 },
+        { type: "sticky", x: 1960, w: 270, h: 14 },
+        { type: "wind",   x: 3020, w: 340, h: 150, forceX: -0.0026 },
+        { type: "moving", x: 4080, w: 130, h: 20, axis: "x", range: 64, speedHz: 0.5 },
+        { type: "wall",   x: 5040, w: 48,  h: 76 },
+        { type: "bounce", x: 5620, w: 90,  h: 18 },
+      ],
+      stars: [[480, 255], [960, 215], [1980, 235], [3020, 225], [4080, 210], [5040, 180], [5680, 145], [6080, 245]],
+    },
+  ];
+
+  // ===== COURSES ENGINE BUILDER (Builds physics & visuals directly from COURSE_DATA!) =====
+  const CAT_GROUND = 0x0001;
+  const CAT_PLAYER = 0x0002;
+  const CAT_OBSTACLE = 0x0004;
+
+  // Track geometry containers
+  let staticVisuals = [];
+  let seesawBodies = [];
+  let movingBlocks = [];
+
+  function buildCourseFromData(course, world, items) {
+    const baseY = course.floorY || 320;
+    const obsList = (course.obstacles || []).slice().sort((a, b) => a.x - b.x);
+    let cursorX = -160;
+    let curY = baseY;
+
+    // Build ground terrain segments & place each config-defined obstacle cleanly
+    for (const ob of obsList) {
+      if (ob.type === "slope") {
+        const startX = ob.x - ob.w / 2;
+        if (startX > cursorX) addSlope(world, cursorX, curY, startX, curY);
+        const endY = curY - (ob.rise || 70);
+        addSlope(world, startX, curY, startX + ob.w, endY);
+        const flatW = ob.flatAfter || 220;
+        addSlope(world, startX + ob.w, endY, startX + ob.w + flatW, endY);
+        // Gentle downhill back to baseY
+        addSlope(world, startX + ob.w + flatW, endY, startX + ob.w + flatW + 220, baseY);
+        cursorX = startX + ob.w + flatW + 220;
+        curY = baseY;
+      } else if (ob.type === "gap") {
+        const leftEdge = ob.x - ob.w / 2;
+        const rightEdge = ob.x + ob.w / 2;
+        if (leftEdge > cursorX) addSlope(world, cursorX, curY, leftEdge, curY);
+        const pitY = curY + (ob.depth || 74);
+        // Gentle shallow walls + soft jelly cushion at bottom (kid-friendly, never fatal!)
+        addSlope(world, leftEdge, curY, leftEdge + 26, pitY);
+        addSlope(world, leftEdge + 26, pitY, rightEdge - 26, pitY);
+        addSlope(world, rightEdge - 26, pitY, rightEdge, curY);
+        items.gaps.push({ x: ob.x, y: pitY - 8, w: ob.w - 40, h: 16, cooldown: 0 });
+        staticVisuals.push({ type: "gapCushion", x: ob.x, y: pitY - 8, w: ob.w - 40, h: 16 });
+        cursorX = rightEdge;
+      } else {
+        // Ensure continuous floor underneath non-terrain obstacles
+        const neededEnd = ob.x + (ob.w || 100) + 120;
+        if (neededEnd > cursorX) {
+          addSlope(world, cursorX, curY, neededEnd, curY);
+          cursorX = neededEnd;
+        }
+        const yFloor = curY;
+        if (ob.type === "step") {
+          const count = ob.steps || 2;
+          const stepW = ob.w || 64;
+          const stepH = ob.h || 24;
+          for (let i = 0; i < count; i += 1) {
+            const h = stepH * (i + 1);
+            addBox(world, ob.x + i * (stepW - 4), yFloor - h / 2, stepW, h, OBSTACLE_CONFIG.step.fill, OBSTACLE_CONFIG.step.stroke, "stairs");
+          }
+          items.zones.push({ x1: ob.x - 60, x2: ob.x + count * stepW + 40, type: "stairs" });
+        } else if (ob.type === "wall") {
+          const w = ob.w || 46;
+          const h = ob.h || 54;
+          addBox(world, ob.x, yFloor - h / 2, w, h, OBSTACLE_CONFIG.wall.fill, OBSTACLE_CONFIG.wall.stroke, "wallBlock");
+          items.zones.push({ x1: ob.x - 90, x2: ob.x + 60, type: "wall" });
+        } else if (ob.type === "ice") {
+          const w = ob.w || 280;
+          const h = ob.h || 14;
+          const body = Bodies.rectangle(ob.x, yFloor - h / 2 + 2, w, h, {
+            isStatic: true,
+            friction: OBSTACLE_CONFIG.ice.friction,
+            restitution: 0.04,
+            label: "ice",
+            collisionFilter: { category: CAT_GROUND },
+          });
+          World.add(world, body);
+          items.ices.push({ x: ob.x, y: yFloor, w, h });
+          staticVisuals.push({ type: "ice", x: ob.x, y: yFloor - h / 2 + 2, w, h });
+        } else if (ob.type === "sticky") {
+          const w = ob.w || 220;
+          const h = ob.h || 14;
+          items.stickies.push({ x: ob.x, y: yFloor, w, h });
+          staticVisuals.push({ type: "sticky", x: ob.x, y: yFloor - h / 2 + 2, w, h });
+        } else if (ob.type === "bounce") {
+          addTrampoline(world, ob.x, yFloor - 9, ob.w || 84, ob.h || 18, items);
+        } else if (ob.type === "wind") {
+          const w = ob.w || 280;
+          const h = ob.h || 150;
+          items.winds.push({
+            x: ob.x,
+            y: yFloor - h / 2,
+            w,
+            h,
+            forceX: ob.forceX !== undefined ? ob.forceX : OBSTACLE_CONFIG.wind.defaultForceX,
+          });
+          staticVisuals.push({ type: "wind", x: ob.x, y: yFloor - h / 2, w, h, forceX: ob.forceX ?? OBSTACLE_CONFIG.wind.defaultForceX });
+        } else if (ob.type === "moving") {
+          const w = ob.w || 120;
+          const h = ob.h || 20;
+          const basePosY = ob.axis === "y" ? yFloor - 54 : yFloor - 36;
+          const body = Bodies.rectangle(ob.x, basePosY, w, h, {
+            isStatic: true,
+            friction: OBSTACLE_CONFIG.moving.friction,
+            restitution: 0.05,
+            label: "moving",
+            collisionFilter: { category: CAT_GROUND },
+          });
+          World.add(world, body);
+          movingBlocks.push({
+            body,
+            baseX: ob.x,
+            baseY: basePosY,
+            w,
+            h,
+            axis: ob.axis || "y",
+            range: ob.range || 36,
+            speedHz: ob.speedHz || 0.55,
+          });
+        }
+      }
+    }
+
+    // Final runway past finish line
+    addSlope(world, cursorX, curY, course.finishX + 360, curY);
+
+    // Collectible stars from course data
+    for (const [sx, sy] of (course.stars || [])) {
+      items.stars.push({ x: sx, y: sy, r: 15, taken: false });
+    }
+  }
+
+  const COURSES = COURSE_DATA;
+
+  function addSlope(world, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    const ang = Math.atan2(dy, dx);
+    const thick = 44;
+    const mx = (x1 + x2) / 2 - Math.sin(ang) * (thick / 2);
+    const my = (y1 + y2) / 2 + Math.cos(ang) * (thick / 2);
+    const body = Bodies.rectangle(mx, my, len + 8, thick, {
+      isStatic: true,
+      angle: ang,
+      friction: 0.96,
+      restitution: 0.06,
+      label: "ground",
+      collisionFilter: { category: CAT_GROUND },
+    });
+    World.add(world, body);
+    staticVisuals.push({ type: "slope", x1, y1, x2, y2, ang, len, body });
+  }
+
+  function addBump(world, x, floorY, r) {
+    const body = Bodies.circle(x, floorY + r * 0.35, r, {
+      isStatic: true,
+      friction: 0.95,
+      restitution: 0.08,
+      label: "ground",
+      collisionFilter: { category: CAT_GROUND },
+    });
+    World.add(world, body);
+    staticVisuals.push({ type: "bump", x, y: floorY + r * 0.35, r });
+  }
+
+  function addBox(world, x, y, w, h, fill, stroke, tag = "box") {
+    const body = Bodies.rectangle(x, y, w, h, {
+      isStatic: true,
+      friction: 0.98,
+      restitution: 0.05,
+      label: tag,
+      collisionFilter: { category: CAT_GROUND },
+    });
+    World.add(world, body);
+    staticVisuals.push({ type: "box", x, y, w, h, fill, stroke });
+  }
+
+  function addCeiling(world, x, y, w, h, items) {
+    const body = Bodies.rectangle(x, y, w, h, {
+      isStatic: true,
+      friction: 0.35,
+      restitution: 0.2,
+      label: "ceiling",
+      collisionFilter: { category: CAT_OBSTACLE },
+    });
+    World.add(world, body);
+    staticVisuals.push({ type: "ceiling", x, y, w, h });
+    items.ceilings.push({ x, y, w, h });
+  }
+
+  function addTrampoline(world, x, y, w, h, items) {
+    const body = Bodies.rectangle(x, y, w, h, {
+      isStatic: true,
+      friction: 0.8,
+      restitution: 0.4,
+      label: "trampoline",
+      collisionFilter: { category: CAT_OBSTACLE },
+    });
+    World.add(world, body);
+    items.trampolines.push({ x, y, w, h, cooldown: 0 });
+    staticVisuals.push({ type: "trampoline", x, y, w, h });
+  }
+
+  function addBooster(world, x, y, w, h, items) {
+    items.boosters.push({ x, y, w, h, cooldown: 0 });
+    staticVisuals.push({ type: "booster", x, y, w, h });
+  }
+
+  function addSeesaw(world, x, y, w, h, items) {
+    const plank = Bodies.rectangle(x, y, w, h, {
+      density: 0.0022,
+      friction: 0.95,
+      restitution: 0.05,
+      label: "seesaw",
+      collisionFilter: { category: CAT_GROUND },
+    });
+    const pivot = Constraint.create({
+      pointA: { x, y },
+      bodyB: plank,
+      pointB: { x: 0, y: 0 },
+      stiffness: 1,
+      length: 0,
+    });
+    World.add(world, [plank, pivot]);
+    seesawBodies.push({ body: plank, w, h, px: x, py: y });
+  }
+
+  // ===== DOM REFS =====
+  const raceCanvas = document.getElementById("race-canvas");
+  const rctx = raceCanvas.getContext("2d");
+  const drawCanvas = document.getElementById("draw-canvas");
+  const dctx = drawCanvas.getContext("2d");
+  const winLegCanvas = document.getElementById("win-leg-preview");
+  const wctx = winLegCanvas.getContext("2d");
+
+  const slowmoBadge = document.getElementById("slowmo-badge");
+  const modeBanner = document.getElementById("mode-banner");
+  const hintBanner = document.getElementById("hint-banner");
+  const finishOverlay = document.getElementById("finish-overlay");
+  const progressFill = document.getElementById("progress-fill");
+  const minimapPlayer = document.getElementById("minimap-player");
+  const minimapRival = document.getElementById("minimap-rival");
+  const timerVal = document.getElementById("timer-val");
+  const starsVal = document.getElementById("stars-val");
+  const bestVal = document.getElementById("best-val");
+  const soundBtn = document.getElementById("sound-btn");
+  const btnClearPad = document.getElementById("btn-clear-pad");
+  const btnGoPad = document.getElementById("btn-go-pad");
+  const clearLbl = document.getElementById("clear-lbl");
+  const goLbl = document.getElementById("go-lbl");
+
+  // ===== GAME STATE =====
+  let engine = null;
+  let world = null;
+  let chassis = null;
+  let legA = null;
+  let legB = null;
+  let pinA = null;
+  let pinB = null;
+
+  let courseIdx = 0;
+  let playerCharId = "kkoryong";
+  let rivalCharId = "ttungryong";
+
+  let currentLegPts = [];     // First normalized stroke (legacy compat)
+  let currentLegStrokes = []; // All normalized strokes currently attached
+  let legAStrokes = [];       // Strokes rendered & driven on Leg A
+  let legBStrokes = [];       // Strokes rendered & driven on Leg B
+  let legBSplitMode = false;  // True when user drew 2+ separate legs (no 180deg flip needed)
+  let currentLegRadius = 0;
+  let currentHubOffsetY = LEG_ZONE_CONFIG.hubOffsetY;
+  let currentMode = "chaos";
+  let lastFeatures = null;
+  let modeBannerTimer = 0;
+  let springTimerMs = 0;
+  let springSquash = 0;
+  let springJumpCount = 0;
+  let strideTimerMs = 0;
+  let stridePhase = 0;        // Alternates +1 / -1 for left/right walking steps
+  let legStepCount = 0;
+  let chaosRattleTimer = 0;
+
+  // ② Strain ("끙끙 상태") state
+  let strainBlockedSec = 0;
+  let strainIntensity = 0;    // 0..1 progressive redness + shiver
+  let isStraining = false;
+  let sweatTimerMs = 0;
+  let gruntTimerMs = 0;
+  let gruntCount = 0;
+
+  // Reusable tiny offscreen canvas for silhouette-clipped rosy face tint (zero square-box artifact!)
+  const tintCanvas = document.createElement("canvas");
+  tintCanvas.width = 96;
+  tintCanvas.height = 96;
+  const tctx = tintCanvas.getContext("2d");
+
+  let hasDrawnOnce = false;
+  let raceStarted = false;
+  let raceFinished = false;
+  let playerWon = false;
+  let elapsedSec = 0;
+  let starsCollected = 0;
+  let swapCount = 0;
+  let legContactFrames = 0;
+  let stuckTimer = 0;
+  let speechBubble = { text: "", timer: 0 };
+
+  let courseItems = { stars: [], trampolines: [], boosters: [], ceilings: [], zones: [] };
+  let particles = [];
+  let rivalState = { x: 110, y: 270, angle: 0, mode: "wheel" };
+  let camX = 0;
+  let camY = 0;
+  let shakeTime = 0;
+
+  // Drawing pad state (supports multiple strokes before tapping Go/Transform!)
+  let isDrawing = false;
+  let rawStroke = [];
+  let pendingStrokes = [];
+
+  const MOTOR_OMEGA = 0.165;
+  const CHASSIS_W = 46;
+  const CHASSIS_H = 42;
+  const LEG_HUB_OFFSET_Y = 10;
+
+  function bestKey(idx) {
+    return `kkoryong-draw-best-c${idx}`;
+  }
+  function getBest(idx) {
+    try {
+      const v = parseFloat(localStorage.getItem(bestKey(idx)));
+      return Number.isFinite(v) && v > 0 ? v : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function saveBest(idx, sec) {
+    const prev = getBest(idx);
+    if (prev === null || sec < prev) {
+      try { localStorage.setItem(bestKey(idx), sec.toFixed(2)); } catch (_) {}
+      return true;
+    }
+    return false;
+  }
+
+  function pickRival(pId) {
+    const others = CHAR_IDS.filter((c) => c !== pId);
+    return others[courseIdx % others.length];
+  }
+
+  function updateAllText() {
+    document.documentElement.lang = lang === "vi" ? "vi" : "ko";
+    document.getElementById("app-title").textContent = tr("title");
+    document.getElementById("app-sub").textContent = tr("sub");
+    document.getElementById("course-tab-0").textContent = tr("c0");
+    document.getElementById("course-tab-1").textContent = tr("c1");
+    document.getElementById("course-tab-2").textContent = tr("c2");
+    slowmoBadge.textContent = tr("slowmo");
+    if (!hasDrawnOnce) hintBanner.textContent = tr("hintStart");
+    document.getElementById("pad-title").textContent = tr("padTitle");
+    document.getElementById("pad-watermark").textContent = tr("padWater");
+    if (clearLbl) clearLbl.textContent = tr("clearLbl");
+    updatePadActionButtons();
+    document.getElementById("preset-lbl").textContent = tr("presetLbl");
+    document.getElementById("p-wheel").textContent = tr("pWheel");
+    document.getElementById("p-hook").textContent = tr("pHook");
+    document.getElementById("p-zig").textContent = tr("pZig");
+    document.getElementById("char-lbl").textContent = tr("charLbl");
+    document.getElementById("restart-lbl").textContent = tr("restartLbl");
+    document.getElementById("finish-leg-label").textContent = tr("legLbl");
+    document.getElementById("fm-time-lbl").textContent = tr("fmTime");
+    document.getElementById("fm-stars-lbl").textContent = tr("fmStars");
+    document.getElementById("fm-swaps-lbl").textContent = tr("fmSwaps");
+    document.getElementById("btn-next-course").textContent = tr("nextBtn");
+    document.getElementById("btn-retry").textContent = tr("retryBtn");
+    soundBtn.textContent = soundOn ? "🔊" : "🔇";
+
+    document.querySelectorAll(".lang-btn").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.lang === lang);
+    });
+    const best = getBest(courseIdx);
+    bestVal.textContent = best !== null ? `${best.toFixed(1)}s` : "--";
+  }
+
+  function updatePadActionButtons() {
+    if (!btnGoPad || !goLbl) return;
+    const hasPending = pendingStrokes.length > 0;
+    const baseText = raceStarted ? tr("goSwapLbl") : tr("goStartLbl");
+    goLbl.textContent = hasPending ? `${baseText} (${pendingStrokes.length})` : baseText;
+    btnGoPad.disabled = !hasPending || raceFinished;
+    btnGoPad.classList.toggle("is-ready", hasPending && !raceFinished);
+  }
+
+  // ===== MULTI-STROKE NORMALIZATION (Shared bounding box preserves relative positions!) =====
+  function resampleOneStroke(pts, maxSegs = 14) {
+    if (!pts || pts.length < 2) return [{ x: -24, y: 0 }, { x: 24, y: 0 }];
+    const dists = [0];
+    let total = 0;
+    for (let i = 1; i < pts.length; i += 1) {
+      total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      dists.push(total);
+    }
+    if (total < 10) return [pts[0], { x: pts[0].x + 20, y: pts[0].y + 20 }];
+    const targetCount = Math.min(maxSegs, Math.max(4, Math.round(total / 18)));
+    const sampled = [];
+    for (let k = 0; k < targetCount; k += 1) {
+      const d = (total * k) / (targetCount - 1);
+      let j = 1;
+      while (j < dists.length - 1 && dists[j] < d) j += 1;
+      const segLen = Math.max(0.0001, dists[j] - dists[j - 1]);
+      const t = (d - dists[j - 1]) / segLen;
+      sampled.push({
+        x: pts[j - 1].x + (pts[j].x - pts[j - 1].x) * t,
+        y: pts[j - 1].y + (pts[j].y - pts[j - 1].y) * t,
+      });
+    }
+    return sampled;
+  }
+
+  function normalizeStrokes(rawStrokes, mode = "legs") {
+    const valid = (rawStrokes || []).filter((s) => Array.isArray(s) && s.length >= 2);
+    if (!valid.length) return [[{ x: -24, y: 0 }, { x: 0, y: 26 }, { x: 24, y: 0 }]];
+    const perLimit = valid.length >= 3 ? 8 : valid.length === 2 ? 11 : 15;
+    const resampled = valid.map((s) => resampleOneStroke(s, perLimit));
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const s of resampled) {
+      for (const p of s) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+    }
+    const w = Math.max(1, maxX - minX);
+    const h = Math.max(1, maxY - minY);
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+
+    if (mode === "wheel" || mode === "chaos") {
+      // Rotating wheel / chaos: centered around lower hub, hard-capped radius so it NEVER covers character!
+      const capR = mode === "wheel" ? LEG_ZONE_CONFIG.wheelRadiusMax : LEG_ZONE_CONFIG.chaosRadiusMax;
+      const centered = resampled.map((s) => s.map((p) => ({ x: p.x - cx, y: p.y - cy })));
+      let maxR = 1;
+      for (const s of centered) {
+        for (const p of s) maxR = Math.max(maxR, Math.hypot(p.x, p.y));
+      }
+      const desiredR = Math.max(20, Math.min(capR, maxR * 0.55));
+      const scale = desiredR / maxR;
+      return centered.map((s) => s.map((p) => ({ x: p.x * scale, y: p.y * scale })));
+    }
+
+    // ① Legs & Spring: Strictly confined BELOW feet (x in [-maxWidth/2..+maxWidth/2], y in [0..maxHeight])!
+    const scaleX = LEG_ZONE_CONFIG.maxWidth / w;
+    const scaleY = LEG_ZONE_CONFIG.maxHeight / h;
+    const scale = Math.min(scaleX, scaleY, 0.72);
+    const minScale = Math.max(scale, Math.min(26 / Math.max(w, h), scaleX, scaleY));
+    return resampled.map((s) => s.map((p) => ({
+      x: (p.x - cx) * minScale,
+      y: Math.max(0, (p.y - minY) * minScale),
+    })));
+  }
+
+  // ===== STROKE NORMALIZATION & COMPOUND LEG PHYSICS =====
+  function normalizeStroke(pts) {
+    return normalizeStrokes([pts])[0];
+  }
+
+  // ===== SHAPE CLASSIFIER (aspect ratio, direction reversals, downward protrusions) =====
+  function classifyDrawing(rawPts) {
+    if (!rawPts || rawPts.length < 3) {
+      return { mode: "chaos", features: { aspect: 1, closeRatio: 1, xReversals: 0, yReversals: 0, downProngs: 0, radialCV: 1 } };
+    }
+
+    // Simplify stroke gently (min 6px step) to avoid hand-jitter false reversals
+    const pts = [rawPts[0]];
+    for (let i = 1; i < rawPts.length; i += 1) {
+      const prev = pts[pts.length - 1];
+      if (Math.hypot(rawPts[i].x - prev.x, rawPts[i].y - prev.y) >= 6) {
+        pts.push(rawPts[i]);
+      }
+    }
+    if (pts[pts.length - 1] !== rawPts[rawPts.length - 1]) pts.push(rawPts[rawPts.length - 1]);
+    if (pts.length < 3) {
+      return { mode: "chaos", features: { aspect: 1, closeRatio: 1, xReversals: 0, yReversals: 0, downProngs: 0, radialCV: 1 } };
+    }
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const p of pts) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const width = Math.max(1, maxX - minX);
+    const height = Math.max(1, maxY - minY);
+    const diag = Math.max(1, Math.hypot(width, height));
+    const aspect = width / height;
+    const closeRatio = Math.hypot(pts[pts.length - 1].x - pts[0].x, pts[pts.length - 1].y - pts[0].y) / diag;
+
+    // Count meaningful X and Y direction reversals (zig-zag / coil detector)
+    let xReversals = 0;
+    let yReversals = 0;
+    let prevDx = 0;
+    let prevDy = 0;
+    for (let i = 1; i < pts.length; i += 1) {
+      const dx = pts[i].x - pts[i - 1].x;
+      const dy = pts[i].y - pts[i - 1].y;
+      if (Math.abs(dx) >= 5) {
+        const s = dx > 0 ? 1 : -1;
+        if (prevDx !== 0 && s !== prevDx) xReversals += 1;
+        prevDx = s;
+      }
+      if (Math.abs(dy) >= 5) {
+        const s = dy > 0 ? 1 : -1;
+        if (prevDy !== 0 && s !== prevDy) yReversals += 1;
+        prevDy = s;
+      }
+    }
+
+    // Radial uniformity around center (roundness check for wheel)
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const radii = pts.map((p) => Math.hypot(p.x - cx, p.y - cy));
+    const meanR = radii.reduce((a, b) => a + b, 0) / radii.length;
+    const variance = radii.reduce((a, r) => a + (r - meanR) * (r - meanR), 0) / radii.length;
+    const radialCV = meanR > 1 ? Math.sqrt(variance) / meanR : 1;
+
+    // Count distinct downward protrusions (local Y maxima in lower half of shape, including endpoints)
+    const lowerThresholdY = minY + height * 0.56;
+    const candidateTips = [];
+    for (let i = 0; i < pts.length; i += 1) {
+      const p = pts[i];
+      if (p.y < lowerThresholdY) continue;
+      const isStart = i === 0 && pts[1].y < p.y - 2;
+      const isEnd = i === pts.length - 1 && pts[i - 1].y < p.y - 2;
+      const isLocalMax = i > 0 && i < pts.length - 1 && p.y >= pts[i - 1].y && p.y >= pts[i + 1].y && (p.y > pts[i - 1].y || p.y > pts[i + 1].y);
+      if (isStart || isEnd || isLocalMax) candidateTips.push(p);
+    }
+    // Cluster nearby tips horizontally so one thick foot doesn't double-count
+    candidateTips.sort((a, b) => a.x - b.x);
+    const minSep = Math.max(14, width * 0.22);
+    const distinctTips = [];
+    for (const tip of candidateTips) {
+      if (!distinctTips.length || tip.x - distinctTips[distinctTips.length - 1].x >= minSep) {
+        distinctTips.push(tip);
+      } else if (tip.y > distinctTips[distinctTips.length - 1].y) {
+        distinctTips[distinctTips.length - 1] = tip;
+      }
+    }
+    const downProngs = distinctTips.length;
+
+    // Compute total net turning angle (a hand-drawn circle/oval turns smoothly ~200°+ in one direction!)
+    let netTurn = 0;
+    let prevAngle = null;
+    for (let i = 1; i < pts.length; i += 1) {
+      const dx = pts[i].x - pts[i - 1].x;
+      const dy = pts[i].y - pts[i - 1].y;
+      if (Math.hypot(dx, dy) < 4) continue;
+      const ang = Math.atan2(dy, dx);
+      if (prevAngle !== null) {
+        let diff = ang - prevAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        netTurn += diff;
+      }
+      prevAngle = ang;
+    }
+    const absTurn = Math.abs(netTurn);
+
+    const features = {
+      aspect: Number(aspect.toFixed(2)),
+      closeRatio: Number(closeRatio.toFixed(2)),
+      xReversals,
+      yReversals,
+      downProngs,
+      radialCV: Number(radialCV.toFixed(2)),
+      netTurnDeg: Math.round((absTurn * 180) / Math.PI),
+    };
+
+    // 1) Forgiving hand-drawn circle / oval -> WHEEL (even if slightly open or wobbly!)
+    const isLoopShape = absTurn >= 3.1 && closeRatio <= 0.58 && aspect >= 0.5 && aspect <= 2.0 && radialCV <= 0.48;
+    if (isLoopShape && xReversals <= 3 && yReversals <= 3) {
+      return { mode: "wheel", features };
+    }
+    // 2) True zig-zag / multi-loop coil -> SPRING (requires real repeated back-and-forth reversals!)
+    const isTallZigZag = height >= width * 0.92 && xReversals >= 3 && closeRatio > 0.35;
+    const isDenseCoil = xReversals >= 4 || (xReversals >= 3 && yReversals >= 4);
+    if (isTallZigZag || isDenseCoil) {
+      return { mode: "spring", features };
+    }
+    // 3) Two or more downward protrusions -> LEGS
+    if (downProngs >= 2) {
+      return { mode: "legs", features };
+    }
+    // 4) Everything else -> CHAOS
+    return { mode: "chaos", features };
+  }
+
+  // Multi-stroke classifier: supports drawing 2 separate legs, wheel+spokes, multi-stroke chaos, etc.!
+  function classifyStrokes(rawStrokes) {
+    const valid = (rawStrokes || []).filter((s) => Array.isArray(s) && s.length >= 2);
+    if (!valid.length) return classifyDrawing([]);
+    if (valid.length === 1) return classifyDrawing(valid[0]);
+
+    // Check if any stroke is a clear closed round outer wheel (e.g. circle + spokes!)
+    const perStroke = valid.map((s) => classifyDrawing(s));
+    const wheelHit = perStroke.find((r) => r.mode === "wheel");
+    if (wheelHit) {
+      return { mode: "wheel", features: { ...wheelHit.features, strokeCount: valid.length } };
+    }
+
+    // Compute combined bounding box & lowest tip of each separate stroke
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const strokeLowest = [];
+    let totalXRev = 0;
+    let totalYRev = 0;
+    for (let i = 0; i < valid.length; i += 1) {
+      const s = valid[i];
+      let low = s[0];
+      for (const p of s) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+        if (p.y > low.y) low = p;
+      }
+      strokeLowest.push(low);
+      totalXRev += perStroke[i].features.xReversals;
+      totalYRev += perStroke[i].features.yReversals;
+    }
+    const width = Math.max(1, maxX - minX);
+    const height = Math.max(1, maxY - minY);
+    const aspect = Number((width / height).toFixed(2));
+
+    // Count distinct downward-extending stroke tips separated horizontally -> 2+ legs!
+    const lowerY = minY + height * 0.52;
+    const downTips = strokeLowest.filter((p) => p.y >= lowerY).sort((a, b) => a.x - b.x);
+    const minSep = Math.max(16, width * 0.18);
+    const distinctLegs = [];
+    for (const tip of downTips) {
+      if (!distinctLegs.length || tip.x - distinctLegs[distinctLegs.length - 1].x >= minSep) {
+        distinctLegs.push(tip);
+      }
+    }
+    const downProngs = distinctLegs.length;
+    const features = {
+      aspect,
+      strokeCount: valid.length,
+      xReversals: totalXRev,
+      yReversals: totalYRev,
+      downProngs,
+    };
+
+    // 2+ separate strokes extending downward (e.g. left leg + right leg!) -> LEGS!
+    if (downProngs >= 2) {
+      return { mode: "legs", features };
+    }
+    // Tall zig-zag / multi-coil -> SPRING (require >=3 X reversals so ordinary shapes don't false-trigger!)
+    if (height >= width * 0.92 && totalXRev >= 3) {
+      return { mode: "spring", features };
+    }
+    return { mode: "chaos", features };
+  }
+
+  function showModeBanner(modeId) {
+    if (!modeBanner) return;
+    const cfg = MODE_CONFIG[modeId] || MODE_CONFIG.chaos;
+    modeBanner.textContent = cfg.label[lang] || cfg.label.both;
+    modeBanner.style.background = cfg.color;
+    modeBanner.hidden = false;
+    // Restart pop animation cleanly
+    modeBanner.style.animation = "none";
+    void modeBanner.offsetWidth;
+    modeBanner.style.animation = "";
+    window.clearTimeout(modeBannerTimer);
+    modeBannerTimer = window.setTimeout(() => {
+      modeBanner.hidden = true;
+    }, 1350);
+  }
+
+  function sfxStep() {
+    tone(190 + (stridePhase > 0 ? 45 : 0), 0.06, "triangle", 0.08, 0, 130);
+  }
+
+  function createWheelBody(hubX, hubY, radius, modeCfg, hubOffsetY) {
+    const wheel = Bodies.circle(hubX, hubY, radius, {
+      density: 0.0018,
+      friction: modeCfg.friction,
+      frictionAir: 0.006,
+      restitution: modeCfg.restitution,
+      label: "leg",
+      collisionFilter: {
+        category: CAT_PLAYER,
+        mask: CAT_GROUND | CAT_OBSTACLE,
+        group: -1,
+      },
+    });
+    const pin = Constraint.create({
+      bodyA: chassis,
+      pointA: { x: 0, y: hubOffsetY },
+      bodyB: wheel,
+      pointB: { x: 0, y: 0 },
+      stiffness: 1,
+      length: 0,
+    });
+    return { body: wheel, pin };
+  }
+
+  function createMultiStrokeLeg(hubX, hubY, strokesArr, phaseAngle, modeCfg, hubOffsetY) {
+    const cos = Math.cos(phaseAngle);
+    const sin = Math.sin(phaseAngle);
+    const parts = [];
+    const thickness = 10;
+
+    for (const localPts of strokesArr) {
+      if (!localPts || localPts.length < 2) continue;
+      const rotPts = localPts.map((p) => ({
+        x: hubX + p.x * cos - p.y * sin,
+        y: hubY + p.x * sin + p.y * cos,
+      }));
+      for (let i = 0; i < rotPts.length - 1; i += 1) {
+        const a = rotPts[i];
+        const b = rotPts[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 1.5) continue;
+        parts.push(Bodies.rectangle((a.x + b.x) / 2, (a.y + b.y) / 2, len + 2, thickness, {
+          angle: Math.atan2(dy, dx),
+          friction: modeCfg.friction,
+          restitution: modeCfg.restitution,
+        }));
+      }
+      for (const pt of rotPts) {
+        parts.push(Bodies.circle(pt.x, pt.y, thickness * 0.52, {
+          friction: modeCfg.friction,
+          restitution: modeCfg.restitution,
+        }));
+      }
+    }
+    if (!parts.length) {
+      parts.push(Bodies.circle(hubX, hubY, 14, { friction: modeCfg.friction, restitution: modeCfg.restitution }));
+    }
+
+    const compound = Body.create({
+      parts,
+      density: 0.0014,
+      friction: modeCfg.friction,
+      frictionAir: 0.012,
+      restitution: modeCfg.restitution,
+      label: "leg",
+      collisionFilter: {
+        category: CAT_PLAYER,
+        mask: CAT_GROUND | CAT_OBSTACLE,
+        group: -1,
+      },
+    });
+
+    // CRITICAL: Compute exact local hub offset from Matter's shifted center-of-mass!
+    const hubOffset = Vector.sub({ x: hubX, y: hubY }, compound.position);
+    const pin = Constraint.create({
+      bodyA: chassis,
+      pointA: { x: 0, y: hubOffsetY },
+      bodyB: compound,
+      pointB: hubOffset,
+      stiffness: 1,
+      length: 0,
+    });
+
+    return { body: compound, pin, hubOffset };
+  }
+
+  function removeCurrentLegs() {
+    if (!world) return;
+    [pinA, pinB, legA, legB].forEach((obj) => {
+      if (obj) Composite.remove(world, obj);
+    });
+    legA = legB = pinA = pinB = null;
+  }
+
+  function attachStrokes(rawStrokes, isPreset = false, forcedMode = null) {
+    if (!world || !chassis || raceFinished) return;
+    const validRaw = (rawStrokes || []).filter((s) => Array.isArray(s) && s.length >= 2);
+    if (!validRaw.length) return;
+
+    const classified = forcedMode
+      ? { mode: forcedMode, features: { preset: true, strokeCount: validRaw.length } }
+      : classifyStrokes(validRaw);
+    currentMode = MODE_CONFIG[classified.mode] ? classified.mode : "chaos";
+    lastFeatures = classified.features;
+    const modeCfg = MODE_CONFIG[currentMode];
+
+    // ① Always fit strokes strictly inside the under-feet Leg Zone (both freehand AND presets!)
+    const normStrokes = normalizeStrokes(validRaw, currentMode);
+    currentLegStrokes = normStrokes;
+    currentLegPts = normStrokes[0] || [];
+    let maxR = 16;
+    let maxDownY = 18;
+    for (const s of normStrokes) {
+      for (const p of s) {
+        maxR = Math.max(maxR, Math.hypot(p.x, p.y));
+        maxDownY = Math.max(maxDownY, p.y);
+      }
+    }
+    currentLegRadius = maxR;
+    currentHubOffsetY = (currentMode === "wheel" || currentMode === "chaos")
+      ? LEG_ZONE_CONFIG.wheelHubOffsetY
+      : LEG_ZONE_CONFIG.hubOffsetY;
+
+    removeCurrentLegs();
+
+    // CRITICAL: Lift chassis above terrain so newly drawn legs NEVER spawn embedded inside the floor!
+    const floorY = sampleTerrainY(chassis.position.x);
+    const footClearance = (currentMode === "wheel" || currentMode === "chaos")
+      ? currentHubOffsetY + currentLegRadius
+      : currentHubOffsetY + maxDownY;
+    const safeChassisY = floorY - footClearance - 8;
+    if (chassis.position.y > safeChassisY) {
+      Body.setPosition(chassis, { x: chassis.position.x, y: safeChassisY });
+    }
+    Body.setVelocity(chassis, { x: Math.max(0, chassis.velocity.x), y: Math.min(0, chassis.velocity.y) });
+    Body.setAngle(chassis, 0);
+    Body.setAngularVelocity(chassis, 0);
+
+    const hubX = chassis.position.x;
+    const hubY = chassis.position.y + currentHubOffsetY;
+
+    legBSplitMode = false;
+    if (currentMode === "wheel") {
+      const wr = Math.max(20, Math.min(LEG_ZONE_CONFIG.wheelRadiusMax, currentLegRadius));
+      currentLegRadius = wr;
+      const built = createWheelBody(hubX, hubY, wr, modeCfg, currentHubOffsetY);
+      legA = built.body;
+      pinA = built.pin;
+      legB = null;
+      pinB = null;
+      legAStrokes = normStrokes;
+      legBStrokes = [];
+      World.add(world, [legA, pinA]);
+    } else if (currentMode === "spring") {
+      const built = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
+      legA = built.body;
+      pinA = built.pin;
+      legB = null;
+      pinB = null;
+      legAStrokes = normStrokes;
+      legBStrokes = [];
+      World.add(world, [legA, pinA]);
+    } else if (currentMode === "legs" && normStrokes.length >= 2) {
+      // User drew 2+ separate legs! Split them directly into Leg A & Leg B so they walk independently!
+      legAStrokes = normStrokes.filter((_, i) => i % 2 === 0);
+      legBStrokes = normStrokes.filter((_, i) => i % 2 === 1);
+      legBSplitMode = true;
+      const builtA = createMultiStrokeLeg(hubX, hubY, legAStrokes, 0, modeCfg, currentHubOffsetY);
+      const builtB = createMultiStrokeLeg(hubX, hubY, legBStrokes, 0, modeCfg, currentHubOffsetY);
+      legA = builtA.body;
+      pinA = builtA.pin;
+      legB = builtB.body;
+      pinB = builtB.pin;
+      World.add(world, [legA, legB, pinA, pinB]);
+    } else if (currentMode === "legs") {
+      // Single-stroke legs (e.g. M or ^ or hook): both legs stay downward under feet (no upside-down flip!)
+      legAStrokes = normStrokes;
+      legBStrokes = normStrokes;
+      legBSplitMode = true;
+      const builtA = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
+      const builtB = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
+      legA = builtA.body;
+      pinA = builtA.pin;
+      legB = builtB.body;
+      pinB = builtB.pin;
+      World.add(world, [legA, legB, pinA, pinB]);
+    } else {
+      // Chaos: raw clunky compound polygon spinning neatly below feet
+      legAStrokes = normStrokes;
+      legBStrokes = normStrokes;
+      const builtA = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
+      const builtB = createMultiStrokeLeg(hubX, hubY, normStrokes, Math.PI, modeCfg, currentHubOffsetY);
+      legA = builtA.body;
+      pinA = builtA.pin;
+      legB = builtB.body;
+      pinB = builtB.pin;
+      World.add(world, [legA, legB, pinA, pinB]);
+    }
+
+    // Reset mode & strain timers on swap
+    springTimerMs = 220;
+    springSquash = 0;
+    strideTimerMs = 0;
+    stridePhase = 1;
+    chaosRattleTimer = 0;
+    strainBlockedSec = 0;
+    strainIntensity = 0;
+    isStraining = false;
+    pendingStrokes = [];
+    rawStroke = [];
+    isDrawing = false;
+    slowmoBadge.hidden = true;
+
+    const firstStart = !hasDrawnOnce;
+    hasDrawnOnce = true;
+    raceStarted = true;
+    swapCount += 1;
+    hintBanner.hidden = true;
+    updatePadActionButtons();
+
+    showModeBanner(currentMode);
+
+    spawnParticles(hubX, hubY, modeCfg.color, 18);
+    sfxSwap();
+    if (firstStart) {
+      speakVoice("start");
+    } else if (swapCount % 2 === 0) {
+      speakVoice("swap");
+    }
+    drawPadThumbnail();
+  }
+
+  function attachLegsFromPoints(rawPts, isPreset = false, forcedMode = null) {
+    attachStrokes([rawPts], isPreset, forcedMode);
+  }
+
+  function spawnParticles(x, y, color, count = 12) {
+    const palette = [color, "#fde047", "#ffffff", "#f472b6", "#38bdf8"];
+    for (let i = 0; i < count; i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 1.6 + Math.random() * 4.5;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 1.5,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8,
+        r: 2.5 + Math.random() * 4,
+        color: palette[i % palette.length],
+      });
+    }
+  }
+
+  // ===== INIT / RESET COURSE =====
+  function initCourse(idx = courseIdx) {
+    courseIdx = ((idx % COURSES.length) + COURSES.length) % COURSES.length;
+    rivalCharId = pickRival(playerCharId);
+
+    document.querySelectorAll(".course-tab").forEach((b) => {
+      b.classList.toggle("is-active", Number(b.dataset.course) === courseIdx);
+    });
+    minimapPlayer.src = CHARS[playerCharId].src;
+    minimapRival.src = CHARS[rivalCharId].src;
+    document.getElementById("brand-avatar").src = CHARS[playerCharId].src;
+
+    if (engine) World.clear(engine.world, false);
+    engine = Engine.create({ gravity: { x: 0, y: 1.35 } });
+    world = engine.world;
+    staticVisuals = [];
+    seesawBodies = [];
+    movingBlocks = [];
+    courseItems = { stars: [], trampolines: [], boosters: [], ceilings: [], zones: [], ices: [], stickies: [], winds: [], gaps: [] };
+    particles = [];
+
+    // Left start wall so player never rolls off backward
+    addBox(world, -30, 180, 60, 480, "#94a3b8", "#475569", "wall");
+
+    buildCourseFromData(COURSES[courseIdx], world, courseItems);
+
+    // Player Chassis (Keeps official Kkoryong upright & bouncy!)
+    chassis = Bodies.rectangle(110, 240, CHASSIS_W, CHASSIS_H, {
+      density: 0.0042,
+      friction: 0.2,
+      frictionAir: 0.012,
+      restitution: 0.12,
+      label: "chassis",
+      collisionFilter: {
+        category: CAT_PLAYER,
+        mask: CAT_GROUND | CAT_OBSTACLE,
+        group: -1,
+      },
+    });
+    World.add(world, chassis);
+
+    legA = legB = pinA = pinB = null;
+    currentLegPts = [];
+    currentLegStrokes = [];
+    legAStrokes = [];
+    legBStrokes = [];
+    legBSplitMode = false;
+    currentLegRadius = 0;
+    pendingStrokes = [];
+    rawStroke = [];
+    isDrawing = false;
+    currentMode = "chaos";
+    lastFeatures = null;
+    springTimerMs = 0;
+    springSquash = 0;
+    springJumpCount = 0;
+    strideTimerMs = 0;
+    stridePhase = 1;
+    legStepCount = 0;
+    chaosRattleTimer = 0;
+    strainBlockedSec = 0;
+    strainIntensity = 0;
+    isStraining = false;
+    sweatTimerMs = 0;
+    gruntTimerMs = 0;
+    gruntCount = 0;
+    hasDrawnOnce = false;
+    raceStarted = false;
+    raceFinished = false;
+    playerWon = false;
+    elapsedSec = 0;
+    starsCollected = 0;
+    swapCount = 0;
+    legContactFrames = 0;
+    stuckTimer = 0;
+    speechBubble = { text: "", timer: 0 };
+    const startRivalMode = RIVAL_CONFIG.modes[Math.floor(Math.random() * RIVAL_CONFIG.modes.length)];
+    rivalState = {
+      x: 110,
+      y: 270,
+      angle: 0,
+      mode: startRivalMode,
+      swapTimer: RIVAL_CONFIG.swapMinSec + Math.random() * (RIVAL_CONFIG.swapMaxSec - RIVAL_CONFIG.swapMinSec),
+      phase: 0,
+      swapCount: 0,
+    };
+    camX = 0;
+    camY = 0;
+    shakeTime = 0;
+
+    finishOverlay.hidden = true;
+    slowmoBadge.hidden = true;
+    if (modeBanner) modeBanner.hidden = true;
+    hintBanner.hidden = false;
+    hintBanner.textContent = tr("hintStart");
+    timerVal.textContent = "0.0s";
+    starsVal.textContent = "0";
+    updateAllText();
+    clearDrawPad();
+
+    // Collision listener for ground contact, ceiling bonks & trampolines
+    const handleContactPairs = (evt) => {
+      for (const pair of evt.pairs) {
+        const a = pair.bodyA.parent || pair.bodyA;
+        const b = pair.bodyB.parent || pair.bodyB;
+        const isLegHit = (a === legA || a === legB || b === legA || b === legB);
+        const other = (a === legA || a === legB || a === chassis) ? b : a;
+        if (isLegHit && (other.label === "ground" || other.label === "stairs" || other.label === "seesaw" || other.label === "ice" || other.label === "moving" || other.label === "wallBlock")) {
+          legContactFrames = 10;
+          if (Math.random() < 0.22 && pair.collision.supports[0]) {
+            const pt = pair.collision.supports[0];
+            particles.push({
+              x: pt.x, y: pt.y,
+              vx: -1.2 - Math.random() * 1.4,
+              vy: -0.8 - Math.random() * 1.6,
+              life: 0.28, maxLife: 0.28,
+              r: 2.8, color: "rgba(255,255,255,0.85)",
+            });
+          }
+        }
+        if ((a === chassis || a === legA || a === legB || b === chassis || b === legA || b === legB) && other.label === "ceiling") {
+          if (currentLegRadius > 45 && speechBubble.timer <= 0) {
+            speechBubble = { text: tr("hintLow"), timer: 2.2 };
+          }
+        }
+      }
+    };
+    Events.on(engine, "collisionStart", handleContactPairs);
+    Events.on(engine, "collisionActive", handleContactPairs);
+  }
+
+  // ===== FIXED-STEP PHYSICS UPDATE =====
+  function stepSimulation(dtSec) {
+    if (!engine || !chassis) return;
+    const course = COURSES[courseIdx];
+
+    // Bullet-time slow motion while player is drawing multi-stroke legs mid-race!
+    const editingMidRace = (isDrawing || pendingStrokes.length > 0) && raceStarted && !raceFinished;
+    const timeScale = editingMidRace ? 0.14 : 1.0;
+    const effDt = dtSec * timeScale;
+
+    if (raceStarted && !raceFinished) {
+      elapsedSec += effDt;
+    }
+
+    // Apply mode-specific physics when legs/wheel are attached
+    if (legA && !raceFinished) {
+      const mCfg = MODE_CONFIG[currentMode] || MODE_CONFIG.chaos;
+      const effMs = effDt * 1000;
+
+      // Gentle upright stabilizer on chassis so Kkoryong stays expressive
+      const uprightForce = -chassis.angle * 0.14 - chassis.angularVelocity * 0.28;
+      Body.setAngularVelocity(chassis, chassis.angularVelocity + uprightForce);
+
+      if (currentMode === "wheel") {
+        // ⭕ WHEEL MODE: Smooth, high-speed, low-bounce circular rolling!
+        const targetW = mCfg.motorOmega * timeScale;
+        Body.setAngularVelocity(legA, legA.angularVelocity * 0.45 + targetW * 0.55);
+        if (legContactFrames > 0) {
+          legContactFrames -= 1;
+          if (chassis.velocity.x < mCfg.speed) {
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * timeScale, y: 0 });
+          }
+          // Dampen vertical jitter so wheel glides silky-smooth
+          if (chassis.velocity.y < -1.2 && courseItems.trampolines.every((trp) => trp.cooldown <= 0)) {
+            Body.setVelocity(chassis, { x: chassis.velocity.x, y: chassis.velocity.y * 0.78 });
+          }
+        }
+      } else if (currentMode === "spring") {
+        // 🌀 SPRING MODE: Keep coil upright & fire periodic bouncy BOING jumps!
+        const coilUpright = -legA.angle * 0.22 - legA.angularVelocity * 0.35;
+        Body.setAngularVelocity(legA, legA.angularVelocity + coilUpright);
+        springTimerMs -= effMs;
+        springSquash *= Math.exp(-effDt * 8);
+
+        // Coiling compression animation right before jump
+        if (springTimerMs > 0 && springTimerMs < 150 && legContactFrames > 0) {
+          springSquash = Math.min(0.32, (150 - springTimerMs) / 450);
+        }
+        if (legContactFrames > 0) {
+          legContactFrames -= 1;
+          if (chassis.velocity.x < mCfg.speed) {
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * timeScale, y: 0 });
+          }
+          if (springTimerMs <= 0 && !isDrawing) {
+            springTimerMs = mCfg.jumpIntervalMs;
+            springSquash = 0;
+            springJumpCount += 1;
+            const fwd = Math.min(mCfg.speed, Math.max(chassis.velocity.x + 2.2, 5.0));
+            Body.setVelocity(chassis, { x: fwd, y: -mCfg.jumpImpulse });
+            Body.setVelocity(legA, { x: fwd, y: -mCfg.jumpImpulse });
+            sfxBounce();
+            spawnParticles(chassis.position.x, chassis.position.y + currentLegRadius * 0.8, mCfg.color, 12);
+          }
+        }
+      } else if (currentMode === "legs") {
+        // 🦵 LEGS MODE: Alternating left/right walking gait with rhythmic step lift!
+        strideTimerMs -= effMs;
+        if (strideTimerMs <= 0) {
+          strideTimerMs = mCfg.strideIntervalMs;
+          stridePhase = -stridePhase;
+          if (legContactFrames > 0 && !isDrawing) {
+            legStepCount += 1;
+            // Rhythmic alternating footstep impulse (forward + crisp step hop)
+            const nextVx = Math.min(mCfg.speed, Math.max(chassis.velocity.x + 1.15, 3.6));
+            Body.setVelocity(chassis, { x: nextVx, y: Math.min(chassis.velocity.y, -mCfg.strideLift) });
+            Body.applyForce(chassis, chassis.position, { x: mCfg.strideForce * timeScale, y: 0 });
+            sfxStep();
+            spawnParticles(chassis.position.x - 6, chassis.position.y + currentLegRadius * 0.7, mCfg.color, 5);
+          }
+        }
+        // Drive alternating front/back legs in opposing walking pendulum cadence
+        const targetAngA = stridePhase * 0.72;
+        const targetAngB = -stridePhase * 0.72;
+        Body.setAngularVelocity(legA, (targetAngA - legA.angle) * 0.28 * timeScale);
+        if (legB) Body.setAngularVelocity(legB, (targetAngB - legB.angle) * 0.28 * timeScale);
+        if (legContactFrames > 0) {
+          legContactFrames -= 1;
+          if (chassis.velocity.x < mCfg.speed) {
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * timeScale, y: -0.0004 * timeScale });
+          }
+        }
+      } else {
+        // 💥 CHAOS MODE: Raw drawn polygon tumbling & rattling unpredictably!
+        const targetW = mCfg.motorOmega * timeScale;
+        Body.setAngularVelocity(legA, legA.angularVelocity * 0.55 + targetW * 0.45);
+        if (legB) Body.setAngularVelocity(legB, legB.angularVelocity * 0.55 + targetW * 0.45);
+        chaosRattleTimer -= effMs;
+        if (legContactFrames > 0) {
+          legContactFrames -= 1;
+          if (chassis.velocity.x < mCfg.speed) {
+            const gripPush = mCfg.traction * (0.75 + currentLegRadius / 72);
+            Body.applyForce(chassis, chassis.position, { x: gripPush * timeScale, y: -0.00045 * timeScale });
+          }
+          // Clunky uneven rattle jostle when polygon corners hit terrain
+          if (chaosRattleTimer <= 0 && !isDrawing) {
+            chaosRattleTimer = 240 + Math.random() * 200;
+            Body.setVelocity(chassis, {
+              x: Math.max(0.8, chassis.velocity.x + (Math.random() - 0.1) * 0.9),
+              y: Math.min(chassis.velocity.y, -1.5 - Math.random() * 1.6),
+            });
+          }
+        }
+      }
+
+      // ② Character Strain ("끙끙 상태"): blocked/stalled >= triggerSec -> vivid red face + shiver + sweat + steam + grunt!
+      if (!editingMidRace && chassis.velocity.x < STRAIN_CONFIG.speedThreshold) {
+        strainBlockedSec += effDt;
+        if (strainBlockedSec >= STRAIN_CONFIG.triggerSec) {
+          if (!isStraining) strainIntensity = Math.max(strainIntensity, 0.35);
+          isStraining = true;
+          strainIntensity = Math.min(1, strainIntensity + effDt / Math.max(0.1, STRAIN_CONFIG.rampSec));
+          sweatTimerMs -= effMs;
+          gruntTimerMs -= effMs;
+          if (sweatTimerMs <= 0) {
+            sweatTimerMs = Math.max(110, STRAIN_CONFIG.sweatIntervalMs * (1.15 - strainIntensity * 0.45));
+            const side = Math.random() < 0.5 ? -1 : 1;
+            // Flying blue teardrop sweat droplet
+            particles.push({
+              shape: "sweat",
+              x: chassis.position.x + side * (16 + Math.random() * 8),
+              y: chassis.position.y - 24 - Math.random() * 10,
+              vx: side * (1.5 + Math.random() * 1.4),
+              vy: -2.4 - Math.random() * 1.4,
+              life: 0.68,
+              maxLife: 0.68,
+              r: 5,
+              color: "#38bdf8",
+            });
+            // Rising rosy-white comic steam puff when hot & red!
+            if (strainIntensity >= 0.45) {
+              particles.push({
+                x: chassis.position.x + (Math.random() - 0.5) * 26,
+                y: chassis.position.y - 38,
+                vx: (Math.random() - 0.5) * 0.8,
+                vy: -1.8 - Math.random() * 1.2,
+                life: 0.52,
+                maxLife: 0.52,
+                r: 6 + strainIntensity * 4,
+                color: "rgba(255, 160, 170, 0.72)",
+              });
+            }
+          }
+          if (gruntTimerMs <= 0) {
+            gruntTimerMs = STRAIN_CONFIG.gruntIntervalMs;
+            gruntCount += 1;
+            sfxGrunt(strainIntensity);
+          }
+        }
+      } else if (chassis.velocity.x >= STRAIN_CONFIG.speedThreshold + 0.35) {
+        strainBlockedSec = 0;
+        strainIntensity = Math.max(0, strainIntensity - dtSec * STRAIN_CONFIG.recoverRate);
+        if (strainIntensity <= 0.02) {
+          strainIntensity = 0;
+          isStraining = false;
+        }
+      }
+
+      // Kid-safe friendly hop if stuck too long (gives player time to see funny 끙끙 strain first!)
+      if (Math.abs(chassis.velocity.x) < 0.35 && !editingMidRace) {
+        stuckTimer += effDt;
+        if (stuckTimer > STRAIN_CONFIG.autoHopSec) {
+          stuckTimer = 0;
+          Body.setVelocity(chassis, { x: 2.6, y: -5.2 });
+        }
+      } else {
+        stuckTimer = Math.max(0, stuckTimer - effDt * 2);
+      }
+
+      // ③ Moving platforms (kinematic smooth oscillation)
+      for (const mb of movingBlocks) {
+        const phase = elapsedSec * mb.speedHz * Math.PI * 2;
+        const nx = mb.axis === "x" ? mb.baseX + Math.sin(phase) * mb.range : mb.baseX;
+        const ny = mb.axis === "y" ? mb.baseY + Math.sin(phase) * mb.range : mb.baseY;
+        const vx = nx - mb.body.position.x;
+        const vy = ny - mb.body.position.y;
+        Body.setPosition(mb.body, { x: nx, y: ny });
+        Body.setVelocity(mb.body, { x: vx, y: vy });
+      }
+
+      // ③ Ice (미끄럼): low friction glide + frosty sparkle
+      for (const ice of courseItems.ices) {
+        if (Math.abs(chassis.position.x - ice.x) < ice.w * 0.5 && Math.abs(chassis.position.y - ice.y) < 88) {
+          Body.applyForce(chassis, chassis.position, { x: OBSTACLE_CONFIG.ice.slipBoostX * timeScale, y: 0 });
+          if (Math.random() < 0.16) {
+            particles.push({
+              x: chassis.position.x - 10, y: ice.y - 6,
+              vx: -1.5, vy: -1.2 - Math.random(),
+              life: 0.35, maxLife: 0.35, r: 3, color: "#bae6fd",
+            });
+          }
+        }
+      }
+
+      // ③ Sticky (끈끈이): slows wheels down into funny 끙끙 unless you spring/hop out!
+      for (const st of courseItems.stickies) {
+        if (Math.abs(chassis.position.x - st.x) < st.w * 0.5 && Math.abs(chassis.position.y - st.y) < 84) {
+          if (chassis.velocity.y > -2.5) {
+            const damp = currentMode === "spring" ? 0.94 : OBSTACLE_CONFIG.sticky.dampingX;
+            Body.setVelocity(chassis, {
+              x: Math.min(chassis.velocity.x * damp, OBSTACLE_CONFIG.sticky.maxSpeed),
+              y: chassis.velocity.y,
+            });
+          }
+          if (Math.random() < 0.14) {
+            particles.push({
+              x: chassis.position.x + (Math.random() - 0.5) * 20, y: st.y - 4,
+              vx: 0, vy: -1.1, life: 0.35, maxLife: 0.35, r: 3.5, color: "#f59e0b",
+            });
+          }
+        }
+      }
+
+      // ③ Wind (바람): playful breeze pushing Kkoryong
+      for (const wnd of courseItems.winds) {
+        if (Math.abs(chassis.position.x - wnd.x) < wnd.w * 0.5 && Math.abs(chassis.position.y - wnd.y) < wnd.h * 0.65) {
+          Body.applyForce(chassis, chassis.position, { x: wnd.forceX * timeScale, y: 0 });
+        }
+      }
+
+      // ③ Gap cushion (틈 바닥 젤리 쿠션 — 유아용이라 빠지지 않고 퐁당 튕겨 올라옴!)
+      for (const gp of courseItems.gaps) {
+        if (gp.cooldown > 0) gp.cooldown -= effDt;
+        if (gp.cooldown <= 0 && Math.abs(chassis.position.x - gp.x) < gp.w * 0.55 && Math.abs(chassis.position.y - gp.y) < 74) {
+          gp.cooldown = 0.65;
+          Body.setVelocity(chassis, { x: Math.max(chassis.velocity.x, 3.8), y: OBSTACLE_CONFIG.gap.cushionBoostY });
+          sfxBounce();
+          spawnParticles(gp.x, gp.y - 6, OBSTACLE_CONFIG.gap.fill, 14);
+        }
+      }
+
+      // Prevent wild accidental upward launches (allow spring mode's jumpImpulse + trampolines)
+      const maxUpVel = currentMode === "spring" ? -(MODE_CONFIG.spring.jumpImpulse + 1.2) : -7.6;
+      if (chassis.velocity.y < maxUpVel && courseItems.trampolines.every((trp) => trp.cooldown <= 0) && courseItems.gaps.every((gp) => gp.cooldown <= 0)) {
+        Body.setVelocity(chassis, { x: chassis.velocity.x, y: maxUpVel });
+      }
+
+      // Safety floor recovery (never fall endlessly off-screen)
+      if (chassis.position.y > 460) {
+        Body.setPosition(chassis, { x: chassis.position.x + 20, y: 210 });
+        Body.setVelocity(chassis, { x: 2.5, y: -3 });
+      }
+    }
+
+    Engine.update(engine, Math.max(2, effDt * 1000));
+
+    // Check trampolines
+    for (const trp of courseItems.trampolines) {
+      if (trp.cooldown > 0) trp.cooldown -= effDt;
+      const dx = Math.abs(chassis.position.x - trp.x);
+      const dy = Math.abs(chassis.position.y - trp.y);
+      if (trp.cooldown <= 0 && dx < trp.w * 0.65 && dy < currentLegRadius + 38) {
+        trp.cooldown = 0.6;
+        Body.setVelocity(chassis, { x: Math.max(chassis.velocity.x, 5.2), y: -11.5 });
+        sfxBounce();
+        shakeTime = 0.16;
+        spawnParticles(trp.x, trp.y - 10, "#34d399", 18);
+      }
+    }
+
+    // Check speed boosters
+    for (const bst of courseItems.boosters) {
+      if (bst.cooldown > 0) bst.cooldown -= effDt;
+      const dx = Math.abs(chassis.position.x - bst.x);
+      const dy = Math.abs(chassis.position.y - bst.y);
+      if (bst.cooldown <= 0 && dx < bst.w * 0.6 && dy < currentLegRadius + 40) {
+        bst.cooldown = 0.7;
+        Body.setVelocity(chassis, { x: Math.max(chassis.velocity.x + 5.5, 9.2), y: Math.min(chassis.velocity.y, -1.5) });
+        sfxBoost();
+        spawnParticles(chassis.position.x, chassis.position.y + 10, "#fbbf24", 16);
+      }
+    }
+
+    // Collect stars
+    for (const st of courseItems.stars) {
+      if (st.taken) continue;
+      if (Math.hypot(chassis.position.x - st.x, chassis.position.y - st.y) < 42 + currentLegRadius * 0.35) {
+        st.taken = true;
+        starsCollected += 1;
+        starsVal.textContent = String(starsCollected);
+        sfxStar(starsCollected);
+        spawnParticles(st.x, st.y, "#fde047", 14);
+      }
+    }
+
+    // Contextual obstacle hints
+    if (raceStarted && !raceFinished && speechBubble.timer <= 0) {
+      for (const z of courseItems.zones) {
+        if (chassis.position.x > z.x1 && chassis.position.x < z.x2 && !z.shown) {
+          z.shown = true;
+          speechBubble = {
+            text: z.type === "low" ? tr("hintLow") : tr("hintStairs"),
+            timer: 2.5,
+          };
+        }
+      }
+    }
+    if (speechBubble.timer > 0) speechBubble.timer -= dtSec;
+
+    // Update Rival AI Dragon: randomly swaps across ALL 4 modes (wheel/spring/legs/chaos) for thrilling win/lose races!
+    if (raceStarted && !raceFinished) {
+      rivalState.swapTimer -= effDt;
+      if (rivalState.swapTimer <= 0) {
+        const others = RIVAL_CONFIG.modes.filter((m) => m !== rivalState.mode);
+        rivalState.mode = others[Math.floor(Math.random() * others.length)];
+        rivalState.swapTimer = RIVAL_CONFIG.swapMinSec + Math.random() * (RIVAL_CONFIG.swapMaxSec - RIVAL_CONFIG.swapMinSec);
+        rivalState.swapCount += 1;
+        spawnParticles(rivalState.x, rivalState.y + 10, (MODE_CONFIG[rivalState.mode] || MODE_CONFIG.chaos).color, 10);
+      }
+
+      const modeMult = RIVAL_CONFIG.modeSpeedMult[rivalState.mode] || 1.0;
+      let obstacleMult = 1.0;
+      // Rival reacts authentically to obstacles based on its current random mode!
+      for (const st of courseItems.stickies) {
+        if (Math.abs(rivalState.x - st.x) < st.w * 0.5) {
+          obstacleMult *= rivalState.mode === "spring" ? 1.1 : 0.58;
+        }
+      }
+      for (const wnd of courseItems.winds) {
+        if (Math.abs(rivalState.x - wnd.x) < wnd.w * 0.5) {
+          obstacleMult *= rivalState.mode === "legs" ? 0.92 : 0.72;
+        }
+      }
+      for (const z of courseItems.zones) {
+        if (rivalState.x > z.x1 && rivalState.x < z.x2) {
+          if (z.type === "wall") obstacleMult *= rivalState.mode === "spring" ? 1.15 : 0.52;
+          else if (z.type === "stairs") obstacleMult *= rivalState.mode === "legs" ? 1.15 : 0.78;
+        }
+      }
+
+      const rivalSpd = course.rivalSpeed * modeMult * obstacleMult;
+      rivalState.x = Math.min(course.finishX + 40, rivalState.x + rivalSpd * effDt);
+      rivalState.phase += effDt;
+      rivalState.angle += (rivalState.mode === "wheel" ? 7.8 : rivalState.mode === "chaos" ? 5.2 : 4.2) * effDt;
+
+      // Mode-distinct vertical bounce/gait for Rival!
+      let hopY = 0;
+      if (rivalState.mode === "spring") {
+        hopY = Math.abs(Math.sin(rivalState.phase * 4.8)) * 42;
+      } else if (rivalState.mode === "legs") {
+        hopY = Math.abs(Math.sin(rivalState.phase * 9.5)) * 11;
+      } else if (rivalState.mode === "chaos") {
+        hopY = Math.abs(Math.sin(rivalState.phase * 7.2)) * 16;
+      }
+      rivalState.y = sampleTerrainY(rivalState.x) - 44 - hopY;
+    }
+
+    // Particles & camera shake
+    for (let i = particles.length - 1; i >= 0; i -= 1) {
+      const p = particles[i];
+      p.life -= dtSec;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.14;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dtSec);
+
+    // Smooth camera tracking (keeps Kkoryong & terrain always nicely framed!)
+    const targetCamX = Math.max(-20, chassis.position.x - 165);
+    const targetCamY = Math.max(-140, Math.min(55, chassis.position.y - 195));
+    camX += (targetCamX - camX) * 0.14;
+    camY += (targetCamY - camY) * 0.22;
+
+    // Update HUD progress bar & timer
+    const pPct = Math.max(3, Math.min(97, (chassis.position.x / course.finishX) * 100));
+    const rPct = Math.max(3, Math.min(97, (rivalState.x / course.finishX) * 100));
+    progressFill.style.width = `${pPct}%`;
+    minimapPlayer.style.left = `${pPct}%`;
+    minimapRival.style.left = `${rPct}%`;
+    timerVal.textContent = `${elapsedSec.toFixed(1)}s`;
+
+    // Check Finish Line!
+    if (raceStarted && !raceFinished && chassis.position.x >= course.finishX) {
+      finishRace();
+    }
+  }
+
+  function sampleTerrainY(x) {
+    let bestY = 300;
+    for (const v of staticVisuals) {
+      if (v.type === "slope" && x >= v.x1 && x <= v.x2) {
+        const t = (x - v.x1) / Math.max(1, v.x2 - v.x1);
+        bestY = v.y1 + (v.y2 - v.y1) * t;
+      } else if (v.type === "box" && Math.abs(x - v.x) <= v.w / 2) {
+        bestY = Math.min(bestY, v.y - v.h / 2);
+      }
+    }
+    return bestY;
+  }
+
+  function finishRace() {
+    raceFinished = true;
+    slowmoBadge.hidden = true;
+    const course = COURSES[courseIdx];
+    playerWon = rivalState.x < course.finishX;
+    const finalTime = Number(elapsedSec.toFixed(1));
+    const isNewBest = saveBest(courseIdx, finalTime);
+
+    spawnParticles(chassis.position.x, chassis.position.y - 20, "#fbbf24", 36);
+    if (playerWon) {
+      sfxWin();
+      speakVoice("win");
+    } else {
+      sfxLose();
+      speakVoice("lose");
+    }
+
+    document.getElementById("finish-badge").textContent = playerWon ? tr("winBadge") : tr("loseBadge");
+    document.getElementById("finish-char-img").src = CHARS[playerCharId].src;
+    document.getElementById("finish-time").textContent = `${elapsedSec.toFixed(1)}s`;
+    document.getElementById("finish-stars").textContent = String(starsCollected);
+    document.getElementById("finish-swaps").textContent = String(swapCount);
+    document.getElementById("finish-record-note").textContent = isNewBest ? tr("newBest") : "";
+    bestVal.textContent = `${getBest(courseIdx).toFixed(1)}s`;
+
+    // Render snapshot of player's hilarious winning leg(s)!
+    wctx.clearRect(0, 0, winLegCanvas.width, winLegCanvas.height);
+    if (currentLegStrokes.length) {
+      wctx.save();
+      wctx.translate(winLegCanvas.width / 2, winLegCanvas.height / 2);
+      wctx.scale(0.62, 0.62);
+      for (const s of legBStrokes) {
+        drawLegPolyline(wctx, s, legBSplitMode ? 0 : Math.PI, CHARS[playerCharId].color, "#271f3e", 10);
+      }
+      for (const s of legAStrokes) {
+        drawLegPolyline(wctx, s, 0, CHARS[playerCharId].legColor, "#271f3e", 10);
+      }
+      wctx.fillStyle = "#fde047";
+      wctx.beginPath();
+      wctx.arc(0, 0, 7, 0, Math.PI * 2);
+      wctx.fill();
+      wctx.restore();
+    }
+
+    finishOverlay.hidden = false;
+  }
+
+  // ===== RENDERING =====
+  function drawLegPolyline(ctx, localPts, angle, strokeColor, outlineColor, width) {
+    if (!localPts || localPts.length < 2) return;
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // Outer dark cartoon outline
+    ctx.strokeStyle = outlineColor;
+    ctx.lineWidth = width + 4;
+    ctx.beginPath();
+    ctx.moveTo(localPts[0].x, localPts[0].y);
+    for (let i = 1; i < localPts.length; i += 1) ctx.lineTo(localPts[i].x, localPts[i].y);
+    ctx.stroke();
+    // Inner bright pastel fill
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderRace() {
+    const W = raceCanvas.width;
+    const H = raceCanvas.height;
+    const course = COURSES[courseIdx];
+
+    // Sky gradient
+    const sky = rctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, course.skyTop);
+    sky.addColorStop(1, course.skyBot);
+    rctx.fillStyle = sky;
+    rctx.fillRect(0, 0, W, H);
+
+    // Parallax clouds & rainbow hills
+    rctx.save();
+    rctx.fillStyle = "rgba(255,255,255,0.75)";
+    for (let i = 0; i < 6; i += 1) {
+      const cx = ((i * 210 - camX * 0.22) % (W + 240) + (W + 240)) % (W + 240) - 90;
+      const cy = 42 + (i % 3) * 32;
+      rctx.beginPath();
+      rctx.arc(cx, cy, 22, 0, Math.PI * 2);
+      rctx.arc(cx + 22, cy - 8, 28, 0, Math.PI * 2);
+      rctx.arc(cx + 48, cy, 20, 0, Math.PI * 2);
+      rctx.fill();
+    }
+    // Distant hills
+    rctx.fillStyle = "rgba(255,255,255,0.28)";
+    for (let i = 0; i < 6; i += 1) {
+      const hx = ((i * 240 - camX * 0.35) % (W + 300) + (W + 300)) % (W + 300) - 100;
+      rctx.beginPath();
+      rctx.arc(hx, H + 40, 130, Math.PI, 0);
+      rctx.fill();
+    }
+    rctx.restore();
+
+    // World camera transform
+    rctx.save();
+    let sx = 0, sy = 0;
+    if (shakeTime > 0) {
+      sx = (Math.random() - 0.5) * 8;
+      sy = (Math.random() - 0.5) * 8;
+    }
+    rctx.translate(-camX + sx, -camY + sy);
+
+    // Draw Finish Gate (Checkered Banner)
+    const fx = course.finishX;
+    const fy = sampleTerrainY(fx);
+    rctx.fillStyle = "#ffffff";
+    rctx.fillRect(fx - 6, fy - 150, 12, 155);
+    for (let r = 0; r < 4; r += 1) {
+      for (let c = 0; c < 6; c += 1) {
+        rctx.fillStyle = (r + c) % 2 === 0 ? "#111827" : "#ffffff";
+        rctx.fillRect(fx + 6 + c * 11, fy - 148 + r * 11, 11, 11);
+      }
+    }
+
+    // Draw terrain & obstacles
+    for (const v of staticVisuals) {
+      if (v.type === "slope") {
+        // Fill below slope cleanly to bottom
+        rctx.fillStyle = course.groundBody;
+        rctx.beginPath();
+        rctx.moveTo(v.x1, v.y1);
+        rctx.lineTo(v.x2, v.y2);
+        rctx.lineTo(v.x2, v.y2 + 260);
+        rctx.lineTo(v.x1, v.y1 + 260);
+        rctx.closePath();
+        rctx.fill();
+        // Top grass/frosting stripe
+        rctx.strokeStyle = course.groundTop;
+        rctx.lineWidth = 14;
+        rctx.lineCap = "round";
+        rctx.beginPath();
+        rctx.moveTo(v.x1, v.y1 + 4);
+        rctx.lineTo(v.x2, v.y2 + 4);
+        rctx.stroke();
+      } else if (v.type === "bump") {
+        rctx.fillStyle = course.groundTop;
+        rctx.beginPath();
+        rctx.arc(v.x, v.y, v.r, 0, Math.PI * 2);
+        rctx.fill();
+        rctx.strokeStyle = "#ffffff";
+        rctx.lineWidth = 3;
+        rctx.stroke();
+      } else if (v.type === "box") {
+        rctx.fillStyle = v.fill;
+        rctx.strokeStyle = v.stroke;
+        rctx.lineWidth = 2.5;
+        rctx.fillRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h);
+        rctx.strokeRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h);
+      } else if (v.type === "ceiling") {
+        rctx.fillStyle = "#fef08a";
+        rctx.strokeStyle = "#f59e0b";
+        rctx.lineWidth = 3;
+        rctx.fillRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h);
+        rctx.strokeRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h);
+        // Warning diagonal stripes
+        rctx.fillStyle = "rgba(239,68,68,0.28)";
+        for (let bx = v.x - v.w / 2 + 12; bx < v.x + v.w / 2 - 12; bx += 28) {
+          rctx.fillRect(bx, v.y - v.h / 2 + 4, 12, v.h - 8);
+        }
+      } else if (v.type === "trampoline") {
+        rctx.fillStyle = "#10b981";
+        rctx.strokeStyle = "#047857";
+        rctx.lineWidth = 3;
+        rctx.beginPath();
+        rctx.roundRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h, 8);
+        rctx.fill();
+        rctx.stroke();
+        rctx.fillStyle = "#ffffff";
+        rctx.font = "900 12px sans-serif";
+        rctx.textAlign = "center";
+        rctx.fillText("⬆ JUMP!", v.x, v.y + 4);
+      } else if (v.type === "booster") {
+        rctx.fillStyle = "#fbbf24";
+        rctx.strokeStyle = "#d97706";
+        rctx.lineWidth = 2.5;
+        rctx.beginPath();
+        rctx.roundRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h, 6);
+        rctx.fill();
+        rctx.stroke();
+        rctx.fillStyle = "#92400e";
+        rctx.font = "900 11px sans-serif";
+        rctx.textAlign = "center";
+        rctx.fillText(">>> BOOST >>>", v.x, v.y + 4);
+      } else if (v.type === "ice") {
+        // Sparkling sky-blue ice slide
+        rctx.fillStyle = "#bae6fd";
+        rctx.strokeStyle = "#0284c7";
+        rctx.lineWidth = 2.5;
+        rctx.beginPath();
+        rctx.roundRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h, 7);
+        rctx.fill();
+        rctx.stroke();
+        rctx.fillStyle = "rgba(255,255,255,0.75)";
+        for (let ix = v.x - v.w / 2 + 18; ix < v.x + v.w / 2 - 14; ix += 34) {
+          rctx.fillRect(ix, v.y - 3, 14, 4);
+        }
+        rctx.fillStyle = "#0369a1";
+        rctx.font = "800 10px sans-serif";
+        rctx.textAlign = "center";
+        rctx.fillText("❄️ 미끄럼 · ICE", v.x, v.y - 12);
+      } else if (v.type === "sticky") {
+        // Gooey sweet honey/jam puddle
+        rctx.fillStyle = "#f59e0b";
+        rctx.strokeStyle = "#b45309";
+        rctx.lineWidth = 2.5;
+        rctx.beginPath();
+        rctx.roundRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h, 9);
+        rctx.fill();
+        rctx.stroke();
+        const bub = Math.sin(performance.now() * 0.006) * 2;
+        rctx.fillStyle = "#fde68a";
+        for (let bx = v.x - v.w / 2 + 24; bx < v.x + v.w / 2 - 20; bx += 42) {
+          rctx.beginPath();
+          rctx.arc(bx, v.y - 5 + bub, 5, 0, Math.PI * 2);
+          rctx.fill();
+        }
+        rctx.fillStyle = "#92400e";
+        rctx.font = "800 10px sans-serif";
+        rctx.textAlign = "center";
+        rctx.fillText("🍯 끈끈이 · STICKY", v.x, v.y - 14);
+      } else if (v.type === "gapCushion") {
+        // Soft pastel jelly trampoline cushion at bottom of pit (kid-friendly!)
+        rctx.fillStyle = "#c084fc";
+        rctx.strokeStyle = "#7e22ce";
+        rctx.lineWidth = 2.5;
+        rctx.beginPath();
+        rctx.roundRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h, 10);
+        rctx.fill();
+        rctx.stroke();
+        rctx.fillStyle = "#ffffff";
+        rctx.font = "900 11px sans-serif";
+        rctx.textAlign = "center";
+        rctx.fillText("☁️ 퐁당!", v.x, v.y + 4);
+      } else if (v.type === "wind") {
+        // Playful breeze zone with animated wind ribbons
+        rctx.save();
+        rctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+        rctx.strokeStyle = "rgba(14, 165, 233, 0.45)";
+        rctx.setLineDash([6, 6]);
+        rctx.lineWidth = 2;
+        rctx.beginPath();
+        rctx.roundRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h, 14);
+        rctx.fill();
+        rctx.stroke();
+        rctx.setLineDash([]);
+        const dir = v.forceX < 0 ? -1 : 1;
+        const shift = ((performance.now() * 0.12) % 60) * dir;
+        rctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        rctx.lineWidth = 3;
+        rctx.lineCap = "round";
+        for (let row = 0; row < 3; row += 1) {
+          const wy = v.y - 36 + row * 36;
+          for (let col = -1; col <= 1; col += 1) {
+            const wx = v.x + col * 80 + shift * 0.6;
+            rctx.beginPath();
+            rctx.moveTo(wx - 22, wy);
+            rctx.quadraticCurveTo(wx, wy - 7, wx + 22, wy);
+            rctx.stroke();
+          }
+        }
+        rctx.fillStyle = "#0369a1";
+        rctx.font = "900 12px sans-serif";
+        rctx.textAlign = "center";
+        rctx.fillText(dir < 0 ? "🌬️ 훅훅 바람! ←" : "🌬️ 순풍! →", v.x, v.y - v.h / 2 + 18);
+        rctx.restore();
+      }
+    }
+
+    // Draw moving candy elevator blocks
+    for (const mb of movingBlocks) {
+      const mx = mb.body.position.x;
+      const my = mb.body.position.y;
+      rctx.save();
+      rctx.fillStyle = OBSTACLE_CONFIG.moving.fill;
+      rctx.strokeStyle = OBSTACLE_CONFIG.moving.stroke;
+      rctx.lineWidth = 3;
+      rctx.beginPath();
+      rctx.roundRect(mx - mb.w / 2, my - mb.h / 2, mb.w, mb.h, 10);
+      rctx.fill();
+      rctx.stroke();
+      // Cute smiling eyes on moving block
+      rctx.fillStyle = "#ffffff";
+      rctx.beginPath();
+      rctx.arc(mx - 12, my - 1, 3, 0, Math.PI * 2);
+      rctx.arc(mx + 12, my - 1, 3, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.strokeStyle = "#ffffff";
+      rctx.lineWidth = 2;
+      rctx.beginPath();
+      rctx.arc(mx, my, 6, 0.15 * Math.PI, 0.85 * Math.PI);
+      rctx.stroke();
+      rctx.restore();
+    }
+
+    // Draw seesaws
+    for (const ss of seesawBodies) {
+      rctx.save();
+      rctx.translate(ss.body.position.x, ss.body.position.y);
+      rctx.rotate(ss.body.angle);
+      rctx.fillStyle = "#38bdf8";
+      rctx.strokeStyle = "#0284c7";
+      rctx.lineWidth = 3;
+      rctx.beginPath();
+      rctx.roundRect(-ss.w / 2, -ss.h / 2, ss.w, ss.h, 8);
+      rctx.fill();
+      rctx.stroke();
+      rctx.restore();
+      rctx.fillStyle = "#f43f5e";
+      rctx.beginPath();
+      rctx.arc(ss.px, ss.py, 7, 0, Math.PI * 2);
+      rctx.fill();
+    }
+
+    // Draw collectible stars
+    const bob = Math.sin(performance.now() * 0.005) * 4;
+    for (const st of courseItems.stars) {
+      if (st.taken) continue;
+      rctx.save();
+      rctx.translate(st.x, st.y + bob);
+      rctx.fillStyle = "#facc15";
+      rctx.strokeStyle = "#d97706";
+      rctx.lineWidth = 2.5;
+      rctx.beginPath();
+      for (let i = 0; i < 10; i += 1) {
+        const rad = i % 2 === 0 ? st.r : st.r * 0.48;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        if (i === 0) rctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else rctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      rctx.closePath();
+      rctx.fill();
+      rctx.stroke();
+      rctx.restore();
+    }
+
+    // Draw Rival Dragon (uses ALL 4 random modes: wheel/spring/legs/chaos, rendered cleanly under feet!)
+    if (raceStarted) {
+      rctx.save();
+      rctx.globalAlpha = 0.82;
+      rctx.translate(rivalState.x, rivalState.y);
+      const rModeCfg = MODE_CONFIG[rivalState.mode] || MODE_CONFIG.wheel;
+      // Rival's mode-specific legs/wheel/spring strictly below feet
+      rctx.save();
+      rctx.translate(0, 26);
+      rctx.scale(0.58, 0.58);
+      if (rivalState.mode === "wheel") {
+        drawLegPolyline(rctx, PRESETS.wheel, rivalState.angle, rModeCfg.color, "#334155", 9);
+      } else if (rivalState.mode === "spring") {
+        drawLegPolyline(rctx, PRESETS.zigzag, Math.sin(rivalState.phase * 6) * 0.14, rModeCfg.color, "#334155", 9);
+      } else if (rivalState.mode === "legs") {
+        const swing = Math.sin(rivalState.phase * 9.5) * 0.6;
+        drawLegPolyline(rctx, [{ x: -16, y: 0 }, { x: -24, y: 36 }], swing, CHARS[rivalCharId].color, "#334155", 9);
+        drawLegPolyline(rctx, [{ x: 16, y: 0 }, { x: 24, y: 36 }], -swing, rModeCfg.color, "#334155", 9);
+      } else {
+        drawLegPolyline(rctx, RIVAL_CONFIG.chaosShape, rivalState.angle, rModeCfg.color, "#334155", 9);
+      }
+      rctx.restore();
+      const rImg = charImages[rivalCharId];
+      if (rImg && rImg.complete) {
+        rctx.drawImage(rImg, -26, -34, 52, 52);
+      }
+      rctx.fillStyle = rModeCfg.color;
+      rctx.font = "900 10.5px sans-serif";
+      rctx.textAlign = "center";
+      rctx.fillText(`${rModeCfg.icon} RIVAL`, 0, -38);
+      rctx.restore();
+    }
+
+    // ① STRICT LAYER ORDER: Drawn legs/wheel/spring ALWAYS render BELOW & BEHIND Kkoryong!
+    // Character is ALWAYS rendered LAST (ON TOP) so face & body are NEVER covered!
+    const hubX = chassis.position.x;
+    const hubY = chassis.position.y + currentHubOffsetY;
+    const modeColor = (MODE_CONFIG[currentMode] || MODE_CONFIG.chaos).color;
+
+    // Layer 1 (Back): Leg B
+    if (legB && legBStrokes.length) {
+      rctx.save();
+      rctx.translate(hubX, hubY);
+      const backAng = (currentMode === "legs" || legBSplitMode) ? legB.angle : legB.angle + Math.PI;
+      for (const s of legBStrokes) {
+        drawLegPolyline(rctx, s, backAng, CHARS[playerCharId].color, "#1e1b4b", 9);
+      }
+      rctx.restore();
+    }
+
+    // Layer 2 (Middle-Below): Leg A / Wheel / Spring + Axle Bolt (STRICTLY under feet!)
+    if (legA && legAStrokes.length) {
+      rctx.save();
+      rctx.translate(hubX, hubY);
+      if (currentMode === "wheel") {
+        const wr = Math.max(20, Math.min(LEG_ZONE_CONFIG.wheelRadiusMax, currentLegRadius));
+        rctx.strokeStyle = "rgba(14, 165, 233, 0.34)";
+        rctx.lineWidth = 5;
+        rctx.beginPath();
+        rctx.arc(0, 0, wr, 0, Math.PI * 2);
+        rctx.stroke();
+        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, modeColor, "#1e1b4b", 8);
+      } else if (currentMode === "spring") {
+        rctx.scale(1 + springSquash * 0.65, 1 - springSquash * 0.65);
+        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, modeColor, "#1e1b4b", 9);
+      } else {
+        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, CHARS[playerCharId].legColor, "#1e1b4b", 9);
+      }
+      // Glowing center axle bolt under feet
+      rctx.fillStyle = "#fde047";
+      rctx.strokeStyle = "#1e1b4b";
+      rctx.lineWidth = 2;
+      rctx.beginPath();
+      rctx.arc(0, 0, 6, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.stroke();
+      rctx.restore();
+    }
+
+    // Layer 3 (TOP — ALWAYS 100% VISIBLE): Official Kkoryong Saddle + Character + ② Strain Reaction!
+    rctx.save();
+    const shiverX = strainIntensity > 0.02
+      ? Math.sin(performance.now() * 0.001 * STRAIN_CONFIG.shakeFreqHz * Math.PI * 2) * STRAIN_CONFIG.shakeAmpPx * strainIntensity
+      : 0;
+    const shiverTilt = strainIntensity > 0.02
+      ? Math.cos(performance.now() * 0.001 * STRAIN_CONFIG.shakeFreqHz * Math.PI * 2) * 0.07 * strainIntensity
+      : 0;
+    rctx.translate(chassis.position.x + shiverX, chassis.position.y);
+    rctx.rotate(chassis.angle + shiverTilt);
+    if (currentMode === "spring" && springSquash > 0.01) {
+      rctx.scale(1 + springSquash * 0.4, 1 - springSquash * 0.4);
+    }
+    // Cute pastel skateboard/saddle pad right under feet
+    rctx.fillStyle = "#ffffff";
+    rctx.strokeStyle = strainIntensity > 0.2 ? "#ef4444" : modeColor;
+    rctx.lineWidth = 3;
+    rctx.beginPath();
+    rctx.roundRect(-24, 4, 48, 14, 7);
+    rctx.fill();
+    rctx.stroke();
+
+    // Official Dragon Brother PNG (with UNMISTAKABLE comic crimson flush + rosy cheeks + heat halo when straining!)
+    const pImg = charImages[playerCharId];
+    if (pImg && pImg.complete) {
+      if (strainIntensity > 0.03) {
+        const blushAlpha = STRAIN_CONFIG.minBlushAlpha + (STRAIN_CONFIG.maxBlushAlpha - STRAIN_CONFIG.minBlushAlpha) * strainIntensity;
+        // Pulsing crimson heat aura behind character head
+        const auraR = 32 + Math.sin(performance.now() * 0.018) * 4;
+        const aura = rctx.createRadialGradient(0, -16, 8, 0, -16, auraR);
+        aura.addColorStop(0, `rgba(255, 45, 65, ${(0.55 * strainIntensity).toFixed(2)})`);
+        aura.addColorStop(1, "rgba(255, 45, 65, 0)");
+        rctx.fillStyle = aura;
+        rctx.beginPath();
+        rctx.arc(0, -16, auraR, 0, Math.PI * 2);
+        rctx.fill();
+
+        // Vivid cherry-red silhouette flush
+        tctx.clearRect(0, 0, 96, 96);
+        tctx.globalCompositeOperation = "source-over";
+        tctx.drawImage(pImg, 0, 0, 96, 96);
+        tctx.globalCompositeOperation = "source-atop";
+        tctx.fillStyle = `rgba(255, 24, 38, ${blushAlpha.toFixed(3)})`;
+        tctx.fillRect(0, 0, 96, 96);
+        tctx.globalCompositeOperation = "source-over";
+        rctx.drawImage(tintCanvas, -33, -46, 66, 66);
+
+        // Two bright cartoon hot-red cheeks right on the face!
+        rctx.fillStyle = `rgba(255, 28, 52, ${(0.45 + 0.45 * strainIntensity).toFixed(2)})`;
+        rctx.beginPath();
+        rctx.ellipse(-11, -18, 6.5, 4.2, 0, 0, Math.PI * 2);
+        rctx.ellipse(11, -18, 6.5, 4.2, 0, 0, Math.PI * 2);
+        rctx.fill();
+      } else {
+        rctx.drawImage(pImg, -33, -46, 66, 66);
+      }
+    }
+    rctx.restore();
+
+    // Comic speech bubble (shows "끙끙…!" when straining, or contextual obstacle hint)
+    const bubbleText = isStraining
+      ? (lang === "vi" ? "Ư ư… cố lên!" : lang === "ko" ? "끙끙… 힘내라!" : "끙끙…! · Ư ư…!")
+      : (speechBubble.timer > 0 ? speechBubble.text : "");
+    if (bubbleText) {
+      rctx.save();
+      const bx = chassis.position.x + shiverX;
+      const by = chassis.position.y - 62;
+      rctx.font = "800 11.5px 'Pretendard', sans-serif";
+      const tw = rctx.measureText(bubbleText).width + 20;
+      rctx.fillStyle = isStraining ? "#fef2f2" : "rgba(255,255,255,0.96)";
+      rctx.strokeStyle = isStraining ? "#ef4444" : "#ec4899";
+      rctx.lineWidth = 2;
+      rctx.beginPath();
+      rctx.roundRect(bx - tw / 2, by - 16, tw, 26, 12);
+      rctx.fill();
+      rctx.stroke();
+      rctx.fillStyle = isStraining ? "#b91c1c" : "#271f3e";
+      rctx.textAlign = "center";
+      rctx.fillText(bubbleText, bx, by + 1);
+      rctx.restore();
+    }
+
+    // Particles (including glossy blue teardrop sweat droplets!)
+    for (const p of particles) {
+      rctx.save();
+      rctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      if (p.shape === "sweat") {
+        rctx.translate(p.x, p.y);
+        rctx.rotate(Math.atan2(p.vy, p.vx) - Math.PI / 2);
+        rctx.fillStyle = "#38bdf8";
+        rctx.strokeStyle = "#0284c7";
+        rctx.lineWidth = 1.4;
+        rctx.beginPath();
+        rctx.moveTo(0, -p.r * 1.4);
+        rctx.quadraticCurveTo(p.r, 0, 0, p.r);
+        rctx.quadraticCurveTo(-p.r, 0, 0, -p.r * 1.4);
+        rctx.closePath();
+        rctx.fill();
+        rctx.stroke();
+      } else {
+        rctx.fillStyle = p.color;
+        rctx.beginPath();
+        rctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        rctx.fill();
+      }
+      rctx.restore();
+    }
+
+    rctx.restore();
+  }
+
+  // ===== INTERACTIVE DRAW PAD =====
+  function clearDrawPad() {
+    dctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+    drawPadHubGuide();
+  }
+
+  function drawPadHubGuide() {
+    const cx = drawCanvas.width / 2;
+    const cy = drawCanvas.height / 2;
+    dctx.save();
+    dctx.strokeStyle = "rgba(236,72,153,0.22)";
+    dctx.setLineDash([4, 4]);
+    dctx.lineWidth = 1.5;
+    dctx.beginPath();
+    dctx.moveTo(cx, 12);
+    dctx.lineTo(cx, drawCanvas.height - 12);
+    dctx.moveTo(12, cy);
+    dctx.lineTo(drawCanvas.width - 12, cy);
+    dctx.stroke();
+    dctx.setLineDash([]);
+    dctx.fillStyle = "rgba(245,158,11,0.32)";
+    dctx.beginPath();
+    dctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    dctx.fill();
+    dctx.restore();
+  }
+
+  function drawPadThumbnail() {
+    clearDrawPad();
+    if (!currentLegStrokes.length) return;
+    dctx.save();
+    dctx.translate(drawCanvas.width / 2, drawCanvas.height / 2);
+    dctx.globalAlpha = 0.24;
+    for (const s of currentLegStrokes) {
+      drawLegPolyline(dctx, s, 0, CHARS[playerCharId].legColor, "#6b21a8", 9);
+    }
+    dctx.restore();
+  }
+
+  function padPoint(evt) {
+    const rect = drawCanvas.getBoundingClientRect();
+    return {
+      x: ((evt.clientX - rect.left) / rect.width) * drawCanvas.width,
+      y: ((evt.clientY - rect.top) / rect.height) * drawCanvas.height,
+    };
+  }
+
+  function drawOnePadStroke(pts, strokeColor) {
+    if (!pts || pts.length < 2) return;
+    dctx.save();
+    dctx.lineCap = "round";
+    dctx.lineJoin = "round";
+    dctx.strokeStyle = "#271f3e";
+    dctx.lineWidth = 13;
+    dctx.beginPath();
+    dctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i += 1) dctx.lineTo(pts[i].x, pts[i].y);
+    dctx.stroke();
+    dctx.strokeStyle = strokeColor;
+    dctx.lineWidth = 9;
+    dctx.stroke();
+    dctx.restore();
+  }
+
+  function renderPendingPad() {
+    clearDrawPad();
+    const palette = [CHARS[playerCharId].legColor, CHARS[playerCharId].color, "#f59e0b", "#a855f7"];
+    pendingStrokes.forEach((s, idx) => drawOnePadStroke(s, palette[idx % palette.length]));
+    if (rawStroke.length >= 2) {
+      drawOnePadStroke(rawStroke, palette[pendingStrokes.length % palette.length]);
+    }
+  }
+
+  function clearPendingStrokes() {
+    pendingStrokes = [];
+    rawStroke = [];
+    isDrawing = false;
+    slowmoBadge.hidden = true;
+    updatePadActionButtons();
+    if (currentLegStrokes.length) drawPadThumbnail();
+    else clearDrawPad();
+  }
+
+  function applyPendingStrokes() {
+    if (!pendingStrokes.length || raceFinished) return;
+    attachStrokes(pendingStrokes, false, null);
+  }
+
+  drawCanvas.addEventListener("pointerdown", (e) => {
+    if (raceFinished) return;
+    e.preventDefault();
+    drawCanvas.setPointerCapture(e.pointerId);
+    isDrawing = true;
+    rawStroke = [padPoint(e)];
+    if (raceStarted) slowmoBadge.hidden = false;
+    renderPendingPad();
+  });
+
+  drawCanvas.addEventListener("pointermove", (e) => {
+    if (!isDrawing) return;
+    e.preventDefault();
+    const pt = padPoint(e);
+    const last = rawStroke[rawStroke.length - 1];
+    if (Math.hypot(pt.x - last.x, pt.y - last.y) >= 4) {
+      rawStroke.push(pt);
+      renderPendingPad();
+    }
+  });
+
+  function finishStroke(e) {
+    if (!isDrawing) return;
+    if (e) e.preventDefault();
+    isDrawing = false;
+    if (rawStroke.length >= 2) {
+      pendingStrokes.push(rawStroke.slice());
+    }
+    rawStroke = [];
+    renderPendingPad();
+    updatePadActionButtons();
+  }
+
+  drawCanvas.addEventListener("pointerup", finishStroke);
+  drawCanvas.addEventListener("pointercancel", finishStroke);
+
+  if (btnClearPad) btnClearPad.addEventListener("click", clearPendingStrokes);
+  if (btnGoPad) btnGoPad.addEventListener("click", applyPendingStrokes);
+
+  // ===== UI BUTTON WIRING =====
+  document.querySelectorAll(".preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.preset;
+      if (PRESETS[key]) attachStrokes([PRESETS[key]], true, PRESET_MODE_MAP[key] || null);
+    });
+  });
+
+  document.querySelectorAll(".char-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.char;
+      if (!CHARS[id]) return;
+      playerCharId = id;
+      rivalCharId = pickRival(playerCharId);
+      document.querySelectorAll(".char-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.char === id));
+      minimapPlayer.src = CHARS[playerCharId].src;
+      minimapRival.src = CHARS[rivalCharId].src;
+      document.getElementById("brand-avatar").src = CHARS[playerCharId].src;
+      if (currentLegPts.length) drawPadThumbnail();
+      sfxSwap();
+    });
+  });
+
+  document.querySelectorAll(".course-tab").forEach((btn) => {
+    btn.addEventListener("click", () => initCourse(Number(btn.dataset.course)));
+  });
+
+  document.querySelectorAll(".lang-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      lang = btn.dataset.lang;
+      try { localStorage.setItem("kkoryong-draw-lang", lang); } catch (_) {}
+      updateAllText();
+    });
+  });
+
+  soundBtn.addEventListener("click", () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem("kkoryong-draw-sound", soundOn ? "1" : "0"); } catch (_) {}
+    soundBtn.textContent = soundOn ? "🔊" : "🔇";
+    if (soundOn) sfxSwap();
+  });
+
+  document.getElementById("btn-restart-top").addEventListener("click", () => initCourse(courseIdx));
+  document.getElementById("btn-retry").addEventListener("click", () => initCourse(courseIdx));
+  document.getElementById("btn-next-course").addEventListener("click", () => initCourse((courseIdx + 1) % COURSES.length));
+
+  // ===== MAIN LOOP =====
+  let lastTs = 0;
+  function loop(ts) {
+    const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.032) : 0.016;
+    lastTs = ts;
+    stepSimulation(dt);
+    renderRace();
+    requestAnimationFrame(loop);
+  }
+
+  // ===== EXPOSED CONFIG & DETERMINISTIC QA / TEST HANDLE =====
+  const FULL_CONFIG = {
+    ...MODE_CONFIG,
+    modes: MODE_CONFIG,
+    rival: RIVAL_CONFIG,
+    legZone: LEG_ZONE_CONFIG,
+    strain: STRAIN_CONFIG,
+    obstacles: OBSTACLE_CONFIG,
+    courses: COURSE_DATA,
+  };
+  window.KKORYONG_DRAW_RACE_CONFIG = FULL_CONFIG;
+  window.KKORYONG_DRAW_RACE = {
+    config: FULL_CONFIG,
+    classifyDrawing,
+    classifyStrokes,
+    getState: () => {
+      let minY = 0, maxY = 0, minX = 0, maxX = 0;
+      if (currentLegStrokes.length) {
+        minY = minX = Infinity;
+        maxY = maxX = -Infinity;
+        for (const s of currentLegStrokes) {
+          for (const p of s) {
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+          }
+        }
+      }
+      return {
+        courseIdx,
+        playerCharId,
+        rivalCharId,
+        raceStarted,
+        raceFinished,
+        playerWon,
+        playerX: Math.round(chassis ? chassis.position.x : 0),
+        playerY: Math.round(chassis ? chassis.position.y : 0),
+        rivalX: Math.round(rivalState ? rivalState.x : 0),
+        rivalMode: rivalState ? rivalState.mode : "wheel",
+        rivalSwapCount: rivalState ? rivalState.swapCount : 0,
+        finishX: COURSES[courseIdx].finishX,
+        starsCollected,
+        swapCount,
+        currentMode,
+        lastFeatures,
+        springJumpCount,
+        legStepCount,
+        isStraining,
+        strainIntensity: Number(strainIntensity.toFixed(2)),
+        gruntCount,
+        legBounds: {
+          minY: Math.round(minY),
+          maxY: Math.round(maxY),
+          width: Math.round(maxX - minX),
+          height: Math.round(maxY - minY),
+          hubOffsetY: currentHubOffsetY,
+        },
+        courseObstacleTypes: (COURSES[courseIdx].obstacles || []).map((o) => o.type),
+        pendingStrokeCount: pendingStrokes.length,
+        attachedStrokeCount: currentLegStrokes.length,
+        legBSplitMode,
+        legPtsCount: currentLegPts.length,
+        legRadius: Math.round(currentLegRadius),
+        lang,
+      };
+    },
+    drawPreset: (name) => {
+      if (PRESETS[name]) attachStrokes([PRESETS[name]], true, PRESET_MODE_MAP[name] || null);
+    },
+    drawCustomStroke: (pts) => attachStrokes([pts], false, null),
+    drawCustomStrokes: (strokesArr) => attachStrokes(strokesArr, false, null),
+    applyPendingStrokes,
+    clearPendingStrokes,
+    teleportTo: (x, y) => {
+      const targetY = typeof y === "number" ? y : sampleTerrainY(x) - currentHubOffsetY - currentLegRadius - 6;
+      const dx = x - chassis.position.x;
+      const dy = targetY - chassis.position.y;
+      Body.translate(chassis, { x: dx, y: dy });
+      if (legA) Body.translate(legA, { x: dx, y: dy });
+      if (legB) Body.translate(legB, { x: dx, y: dy });
+      Body.setVelocity(chassis, { x: 0, y: 0 });
+    },
+    stepPhysics: (frames = 60) => {
+      for (let i = 0; i < frames; i += 1) stepSimulation(1 / 60);
+      renderRace();
+    },
+    selectCharacter: (id) => {
+      const btn = document.querySelector(`.char-btn[data-char="${id}"]`);
+      if (btn) btn.click();
+    },
+    selectCourse: (idx) => initCourse(idx),
+    teleportNearFinish: () => {
+      const fx = COURSES[courseIdx].finishX;
+      const targetX = fx - 10;
+      const targetY = sampleTerrainY(fx) - 65;
+      const dx = targetX - chassis.position.x;
+      const dy = targetY - chassis.position.y;
+      Body.translate(chassis, { x: dx, y: dy });
+      if (legA) Body.translate(legA, { x: dx, y: dy });
+      if (legB) Body.translate(legB, { x: dx, y: dy });
+      Body.setVelocity(chassis, { x: 8, y: 0 });
+      for (let i = 0; i < 30; i += 1) stepSimulation(1 / 60);
+      renderRace();
+    },
+    restart: () => initCourse(courseIdx),
+  };
+
+  initCourse(0);
+  requestAnimationFrame(loop);
+})();

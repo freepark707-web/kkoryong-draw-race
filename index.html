@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#fef3c7" />
+    <title>꼬룡이 그려서 달린다! · Vẽ Chân Chạy Đua</title>
+    <link rel="icon" type="image/png" href="assets/chars/kkoryong.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="arcade-shell">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="brand">
+          <img id="brand-avatar" src="assets/chars/kkoryong.png" alt="꼬룡이" />
+          <div class="brand-text">
+            <h1 id="app-title">꼬룡이 그려서 달린다!</h1>
+            <small id="app-sub">손으로 다리를 그려 장애물을 넘어라! · Vẽ chân chạy đua!</small>
+          </div>
+        </div>
+        <div class="top-controls">
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn is-active" data-lang="both">한·베</button>
+            <button type="button" class="lang-btn" data-lang="ko">한국어</button>
+            <button type="button" class="lang-btn" data-lang="vi">Tiếng Việt</button>
+          </div>
+          <button type="button" id="sound-btn" class="icon-btn" title="Sound" aria-label="Sound">🔊</button>
+        </div>
+      </header>
+
+      <!-- Course & Race Progress Bar -->
+      <section class="race-hud" aria-label="Race progress">
+        <div class="course-tabs" role="tablist">
+          <button type="button" class="course-tab is-active" data-course="0" id="course-tab-0">🌈 1. 무지개 언덕</button>
+          <button type="button" class="course-tab" data-course="1" id="course-tab-1">🍩 2. 도넛 터널</button>
+          <button type="button" class="course-tab" data-course="2" id="course-tab-2">👑 3. 전설 코스</button>
+        </div>
+        <div class="hud-stats">
+          <div class="progress-track" aria-label="Course progress">
+            <div class="progress-fill" id="progress-fill"></div>
+            <img class="progress-racer rival" id="minimap-rival" src="assets/chars/ttungryong.png" alt="Rival" />
+            <img class="progress-racer player" id="minimap-player" src="assets/chars/kkoryong.png" alt="Player" />
+            <span class="progress-flag">🏁</span>
+          </div>
+          <div class="stat-pills">
+            <span class="stat-pill">⏱️ <strong id="timer-val">0.0s</strong></span>
+            <span class="stat-pill">⭐ <strong id="stars-val">0</strong></span>
+            <span class="stat-pill best">🏆 <strong id="best-val">--</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Physics Race Canvas -->
+      <section class="stage-wrap">
+        <canvas id="race-canvas" width="540" height="360"></canvas>
+        <div id="slowmo-badge" class="slowmo-badge" hidden>⏱️ 다리 변신 중! · Đang vẽ chân...</div>
+        <div id="mode-banner" class="mode-banner" aria-live="polite" hidden></div>
+        <div id="hint-banner" class="hint-banner">👇 아래 네모에 다리를 쓱 그려보세요! · Vẽ chân ở ô bên dưới!</div>
+
+        <!-- Finish Overlay -->
+        <div id="finish-overlay" class="finish-overlay" hidden>
+          <div class="finish-card">
+            <div class="finish-badge" id="finish-badge">🏆 1등 우승! · VỀ NHẤT!</div>
+            <div class="finish-visuals">
+              <img id="finish-char-img" class="finish-char" src="assets/chars/kkoryong.png" alt="" />
+              <div class="finish-leg-box">
+                <span id="finish-leg-label">내 전설의 다리 · Chân đã vẽ</span>
+                <canvas id="win-leg-preview" width="120" height="84"></canvas>
+              </div>
+            </div>
+            <div class="finish-metrics">
+              <div><span id="fm-time-lbl">기록 · Thời gian</span><strong id="finish-time">0.0s</strong></div>
+              <div><span id="fm-stars-lbl">별 · Sao</span><strong id="finish-stars">0</strong></div>
+              <div><span id="fm-swaps-lbl">변신 · Đổi chân</span><strong id="finish-swaps">0</strong></div>
+            </div>
+            <p id="finish-record-note" class="finish-record-note"></p>
+            <div class="finish-actions">
+              <button type="button" id="btn-next-course" class="btn-primary">다음 코스 · Màn tiếp →</button>
+              <button type="button" id="btn-retry" class="btn-secondary">🔄 다시 달리기 · Chơi lại</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Interactive Draw Pad & Character/Preset Dock -->
+      <section class="control-deck">
+        <div class="pad-column">
+          <div class="pad-header">
+            <span id="pad-title">✏️ 다리를 자유롭게 여러 번 그린 뒤 출발!</span>
+          </div>
+          <div class="draw-pad-box">
+            <canvas id="draw-canvas" width="320" height="170"></canvas>
+            <span class="pad-watermark" id="pad-watermark">여러 선 그리기 가능!</span>
+          </div>
+          <div class="pad-actions">
+            <button type="button" id="btn-clear-pad" class="pad-clear-btn">🗑️ <span id="clear-lbl">지우기 · Xóa</span></button>
+            <button type="button" id="btn-go-pad" class="pad-go-btn" disabled>🚀 <span id="go-lbl">출발! · Chạy!</span></button>
+          </div>
+        </div>
+
+        <div class="side-dock">
+          <div class="dock-section">
+            <span class="dock-label" id="preset-lbl">원터치 모양 · Mẫu nhanh</span>
+            <div class="preset-grid">
+              <button type="button" class="preset-btn" data-preset="wheel" title="바퀴">⭕ <span id="p-wheel">바퀴</span></button>
+              <button type="button" class="preset-btn" data-preset="hook" title="계단 갈고리">🪝 <span id="p-hook">갈고리</span></button>
+              <button type="button" class="preset-btn" data-preset="zigzag" title="번개 다리">⚡ <span id="p-zig">번개</span></button>
+            </div>
+          </div>
+
+          <div class="dock-section">
+            <span class="dock-label" id="char-lbl">캐릭터 · Nhân vật</span>
+            <div class="char-grid">
+              <button type="button" class="char-btn is-active" data-char="kkoryong" title="꼬룡이">
+                <img src="assets/chars/kkoryong.png" alt="꼬룡이" />
+              </button>
+              <button type="button" class="char-btn" data-char="ttungryong" title="뚱룡이">
+                <img src="assets/chars/ttungryong.png" alt="뚱룡이" />
+              </button>
+              <button type="button" class="char-btn" data-char="gwiryeong" title="귀룡이">
+                <img src="assets/chars/gwiryeong.png" alt="귀룡이" />
+              </button>
+              <button type="button" class="char-btn" data-char="naryong" title="나룡이">
+                <img src="assets/chars/naryong.png" alt="나룡이" />
+              </button>
+            </div>
+          </div>
+
+          <button type="button" id="btn-restart-top" class="restart-dock-btn">🔄 <span id="restart-lbl">처음부터 · Chơi lại</span></button>
+        </div>
+      </section>
+    </main>
+
+    <script src="vendor/matter.min.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>
