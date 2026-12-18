@@ -255,6 +255,19 @@
     tone(92, 0.09, "sine", 0.11, 0, 58);
     tone(84, 0.11, "sine", 0.09, 0.14, 52);
   }
+  function sfxSticky() {
+    // Squelchy cartoon honey/glue stick sound!
+    tone(190, 0.12, "triangle", 0.10, 0, 95);
+    tone(120, 0.10, "sine", 0.08, 0.08, 240);
+  }
+  function sfxSlip() {
+    // Classic cartoon banana/ice slide whistle!
+    tone(420, 0.14, "sine", 0.10, 0, 980);
+    tone(980, 0.14, "sine", 0.08, 0.13, 360);
+  }
+  function sfxWind() {
+    tone(260, 0.22, "sine", 0.06, 0, 175);
+  }
 
   function speakVoice(key) {
     if (!soundOn) return;
@@ -427,10 +440,10 @@
     slope:  { ko: "경사",       vi: "Dốc",       fill: "#34d399", stroke: "#059669", friction: 0.95, restitution: 0.02 },
     wall:   { ko: "벽",         vi: "Tường",     fill: "#f472b6", stroke: "#db2777", friction: 0.95, restitution: 0.02 },
     gap:    { ko: "틈",         vi: "Hố nhỏ",    fill: "#c084fc", stroke: "#9333ea", cushionBoostY: -8.6 },
-    ice:    { ko: "미끄럼",     vi: "Trượt băng",fill: "#7dd3fc", stroke: "#0284c7", friction: 0.02, slipBoostX: 0.0008 },
-    sticky: { ko: "끈끈이",     vi: "Dính",      fill: "#f59e0b", stroke: "#b45309", dampingX: 0.78, maxSpeed: 0.65 },
+    ice:    { ko: "미끄럼",     vi: "Trượt băng",fill: "#7dd3fc", stroke: "#0284c7", friction: 0.015, wheelSpinMult: 1.95, wheelGripMult: 0.44, legGripMult: 0.92 },
+    sticky: { ko: "끈끈이",     vi: "Dính",      fill: "#f59e0b", stroke: "#b45309", dampingX: 0.68, maxSpeed: 0.42, omegaMult: 0.26 },
     bounce: { ko: "통통이",     vi: "Nhún",      fill: "#10b981", stroke: "#047857", boostY: -10.8 },
-    wind:   { ko: "바람",       vi: "Gió",       fill: "#38bdf8", stroke: "#0369a1", defaultForceX: -0.0028 },
+    wind:   { ko: "바람",       vi: "Gió",       fill: "#38bdf8", stroke: "#0369a1", defaultForceX: -0.0028, wheelPush: 0.048, springAirPush: 0.11, legPush: 0.018 },
     moving: { ko: "움직이는블록", vi: "Khối chạy", fill: "#a78bfa", stroke: "#6d28d9", friction: 0.98 },
   };
 
@@ -838,6 +851,10 @@
   let isBehind = false;
   let finalSpurtActive = false;
   let heartbeatTimer = 0;
+  let activeHazard = null;      // "sticky" | "ice" | "wind" | null (real terrain handicap!)
+  let activeStickyFloorY = 320;
+  let hazardSfxCooldown = 0;
+  let iceSlipPhase = 0;
   let speechBubble = { text: "", timer: 0 };
 
   let courseItems = { stars: [], trampolines: [], boosters: [], ceilings: [], zones: [] };
@@ -1750,6 +1767,10 @@
     playerFinishTime = null;
     finalSpurtActive = false;
     heartbeatTimer = 0;
+    activeHazard = null;
+    activeStickyFloorY = 320;
+    hazardSfxCooldown = 0;
+    iceSlipPhase = 0;
     speechBubble = { text: "", timer: 0 };
     camX = 0;
     camY = 0;
@@ -1884,14 +1905,75 @@
         turboCharge = Math.min(100, turboCharge + passiveRate * effDt);
       }
 
-      // Gentle upright stabilizer on chassis so Kkoryong stays expressive
-      const uprightForce = -chassis.angle * 0.14 - chassis.angularVelocity * 0.28;
-      Body.setAngularVelocity(chassis, chassis.angularVelocity + uprightForce);
+      // Detect active terrain handicap BEFORE mode physics so sticky/ice/wind genuinely alter movement!
+      let onSticky = false;
+      let onIce = false;
+      let inWind = null;
+      for (const st of courseItems.stickies) {
+        if (Math.abs(chassis.position.x - st.x) < st.w * 0.5 && Math.abs(chassis.position.y - st.y) < 86 && chassis.velocity.y > -2.5) {
+          onSticky = true;
+          activeStickyFloorY = st.y;
+          break;
+        }
+      }
+      for (const ice of courseItems.ices) {
+        if (Math.abs(chassis.position.x - ice.x) < ice.w * 0.5 && Math.abs(chassis.position.y - ice.y) < 88) {
+          onIce = true;
+          break;
+        }
+      }
+      for (const wnd of courseItems.winds) {
+        if (Math.abs(chassis.position.x - wnd.x) < wnd.w * 0.5 && Math.abs(chassis.position.y - wnd.y) < wnd.h * 0.65) {
+          inWind = wnd;
+          break;
+        }
+      }
+      const prevHazard = activeHazard;
+      activeHazard = onSticky ? "sticky" : onIce ? "ice" : inWind ? "wind" : null;
+      if (hazardSfxCooldown > 0) hazardSfxCooldown = Math.max(0, hazardSfxCooldown - effDt);
+
+      // Comedic feedback & SFX on hazard entry!
+      if (activeHazard && activeHazard !== prevHazard && hazardSfxCooldown <= 0 && !isStraining) {
+        hazardSfxCooldown = 1.6;
+        if (activeHazard === "sticky" && currentMode !== "spring" && turboActiveSec <= 0) {
+          sfxSticky();
+          speechBubble = { text: lang === "vi" ? "🍯 Dính chân rồi!!" : lang === "ko" ? "🍯 쩍쩍!! 발이 붙었어!!" : "🍯 쩍쩍!! 붙었어!! · Dính quá!!", timer: 1.8 };
+        } else if (activeHazard === "ice" && currentMode === "wheel") {
+          sfxSlip();
+          speechBubble = { text: lang === "vi" ? "❄️ Trơn quá!! Trượt rồi!!" : lang === "ko" ? "❄️ 미끄덩!! 헛바퀴!!" : "❄️ 미끄덩!! · Trơn quá!!", timer: 1.7 };
+        } else if (activeHazard === "wind") {
+          sfxWind();
+          speechBubble = {
+            text: currentMode === "spring"
+              ? (lang === "vi" ? "🌬️ Gió thổi bay!!" : lang === "ko" ? "🌬️ 훅~ 뒤로 밀린다!!" : "🌬️ 훅~ 밀린다!! · Gió mạnh!!")
+              : (lang === "vi" ? "🌬️ Ngược gió quá!!" : lang === "ko" ? "🌬️ 맞바람이 세다!!" : "🌬️ 맞바람!! · Ngược gió!!"),
+            timer: 1.5,
+          };
+        }
+      }
+
+      // Compute mode-specific real handicap multipliers (Spring beats Sticky, Legs/Spikes beat Ice & Wind!)
+      const stickyActive = onSticky && currentMode !== "spring" && turboActiveSec <= 0;
+      const stickyOmegaMult = stickyActive ? OBSTACLE_CONFIG.sticky.omegaMult : 1.0;
+      const stickySpeedMult = stickyActive ? 0.22 : 1.0;
+      const iceSpinMult = onIce ? (currentMode === "wheel" ? OBSTACLE_CONFIG.ice.wheelSpinMult : 1.25) : 1.0;
+      const iceGripMult = onIce ? (currentMode === "wheel" ? OBSTACLE_CONFIG.ice.wheelGripMult : OBSTACLE_CONFIG.ice.legGripMult) : 1.0;
+
+      // Gentle upright stabilizer on chassis (wobbles comically on slippery ice!)
+      if (onIce && currentMode === "wheel") {
+        iceSlipPhase += effDt * 13;
+        const targetTilt = Math.sin(iceSlipPhase) * 0.28;
+        const slipStab = (targetTilt - chassis.angle) * 0.16 - chassis.angularVelocity * 0.22;
+        Body.setAngularVelocity(chassis, chassis.angularVelocity + slipStab);
+      } else {
+        const uprightForce = -chassis.angle * 0.14 - chassis.angularVelocity * 0.28;
+        Body.setAngularVelocity(chassis, chassis.angularVelocity + uprightForce);
+      }
 
       if (currentMode === "wheel") {
-        // ⭕ TRUE DRAWN-SHAPE WHEEL: Rolls physically on user's EXACT drawn contour (smooth circle flies, lumpy oval wobbles!)
-        const effSpeed = mCfg.speed * wheelRoundnessMult * turboMult;
-        const targetW = mCfg.motorOmega * wheelRoundnessMult * turboMult * timeScale;
+        // ⭕ TRUE DRAWN-SHAPE WHEEL: Sticks in honey (slow spin), slips & wheelspins on ice!
+        const effSpeed = mCfg.speed * wheelRoundnessMult * turboMult * stickySpeedMult * iceGripMult;
+        const targetW = mCfg.motorOmega * wheelRoundnessMult * turboMult * stickyOmegaMult * iceSpinMult * timeScale;
         Body.setAngularVelocity(legA, targetW);
         if (legA.angularVelocity < targetW * 0.55) {
           Body.setAngle(legA, legA.angle + targetW * 0.4);
@@ -1899,19 +1981,26 @@
         if (legContactFrames > 0) {
           legContactFrames -= 1;
           const actualW = Math.max(0, legA.angularVelocity);
-          const rollVx = Math.min(effSpeed, actualW * Math.max(24, currentLegRadius * 0.72));
-          if (chassis.velocity.x < rollVx) {
+          const gripFactor = onIce ? 0.34 : stickyActive ? 0.24 : 0.72;
+          const rollVx = Math.min(effSpeed, actualW * Math.max(20, currentLegRadius * gripFactor));
+          if (onIce) {
+            // Slippery ice inertia: low grip (slips/skids slowly when accelerating, keeps sliding momentum!)
+            Body.setVelocity(chassis, {
+              x: chassis.velocity.x * 0.94 + rollVx * 0.06,
+              y: chassis.velocity.y,
+            });
+          } else if (chassis.velocity.x < rollVx) {
             Body.setVelocity(chassis, {
               x: chassis.velocity.x * 0.68 + rollVx * 0.32,
               y: chassis.velocity.y,
             });
           }
           if (chassis.velocity.x < effSpeed) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * timeScale, y: 0 });
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * iceGripMult * stickySpeedMult * timeScale, y: 0 });
           }
         }
       } else if (currentMode === "spring") {
-        // 🌀 SPRING MODE: Strictly vertical boing-jump (ZERO spinning/rotation ever!)
+        // 🌀 SPRING MODE: Strictly vertical boing-jump (jumps RIGHT OVER sticky honey!)
         Body.setAngle(legA, 0);
         Body.setAngularVelocity(legA, 0);
         springTimerMs -= effMs;
@@ -1937,41 +2026,41 @@
           }
         }
       } else if (currentMode === "legs") {
-        // 🦵 LEGS MODE: Grounded alternating hip-pivot walking (ZERO bouncing!)
-        strideTimerMs -= effMs * (turboActiveSec > 0 ? 1.3 : 1.0);
+        // 🦵 LEGS MODE: Grips ice & pushes through wind well, but gets bogged down in sticky honey!
+        strideTimerMs -= effMs * (turboActiveSec > 0 ? 1.3 : stickyActive ? 0.45 : 1.0);
         if (strideTimerMs <= 0) {
           strideTimerMs = mCfg.strideIntervalMs;
           stridePhase = -stridePhase;
           if (legContactFrames > 0 && !isDrawing) {
             legStepCount += 1;
-            const nextVx = Math.min(mCfg.speed * turboMult, Math.max(chassis.velocity.x + 0.9, 2.2 * turboMult));
+            const stepMax = mCfg.speed * turboMult * stickySpeedMult * iceGripMult;
+            const nextVx = Math.min(stepMax, Math.max(chassis.velocity.x + 0.9 * stickySpeedMult, 2.2 * turboMult * stickySpeedMult * iceGripMult));
             const nextVy = launchGraceTimer > 0 ? chassis.velocity.y : Math.max(-2.6, Math.min(chassis.velocity.y, 2.0));
             Body.setVelocity(chassis, { x: nextVx, y: nextVy });
-            Body.applyForce(chassis, chassis.position, { x: mCfg.strideForce * turboMult * timeScale, y: 0 });
+            Body.applyForce(chassis, chassis.position, { x: mCfg.strideForce * turboMult * stickySpeedMult * timeScale, y: 0 });
             sfxStep();
             spawnParticles(chassis.position.x - 6, chassis.position.y + currentLegRadius * 0.7, mCfg.color, 4);
           }
         }
-        // Alternating hip-pivot walking pendulum (gentle & grounded — ZERO pole-vaulting!)
-        const targetAngA = stridePhase * 0.22;
-        const targetAngB = -stridePhase * 0.22;
+        const targetAngA = stridePhase * (stickyActive ? 0.12 : 0.22);
+        const targetAngB = -stridePhase * (stickyActive ? 0.12 : 0.22);
         const wA = Math.max(-0.07, Math.min(0.07, (targetAngA - legA.angle) * 0.14)) * timeScale;
         const wB = legB ? Math.max(-0.07, Math.min(0.07, (targetAngB - legB.angle) * 0.14)) * timeScale : 0;
         Body.setAngularVelocity(legA, wA);
         if (legB) Body.setAngularVelocity(legB, wB);
         if (legContactFrames > 0) {
           legContactFrames -= 1;
-          if (chassis.velocity.x < mCfg.speed * turboMult) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * timeScale, y: 0 });
+          if (chassis.velocity.x < mCfg.speed * turboMult * stickySpeedMult * iceGripMult) {
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * stickySpeedMult * timeScale, y: 0 });
           }
           if (chassis.velocity.y < -0.5 && launchGraceTimer <= 0) {
             Body.setVelocity(chassis, { x: chassis.velocity.x, y: chassis.velocity.y * 0.35 });
           }
         }
       } else {
-        // 💥 CHAOS MODE: True 1:1 corner-over-corner rolling (△ / □ / ☆ / ★ visibly tumble 360°+, NEVER slide!)
-        const effSpeed = mCfg.speed * turboMult;
-        const targetW = mCfg.motorOmega * turboMult * timeScale;
+        // 💥 CHAOS MODE: True corner-over-corner rolling; spiky corners grip ice nicely, but stick in honey!
+        const effSpeed = mCfg.speed * turboMult * stickySpeedMult * iceGripMult;
+        const targetW = mCfg.motorOmega * turboMult * stickyOmegaMult * iceSpinMult * timeScale;
         Body.setAngularVelocity(legA, targetW);
         if (legA.angularVelocity < targetW * 0.55) {
           Body.setAngle(legA, legA.angle + targetW * 0.45);
@@ -1980,7 +2069,7 @@
         if (legContactFrames > 0) {
           legContactFrames -= 1;
           const actualW = Math.max(0, legA.angularVelocity);
-          const rollVx = Math.min(effSpeed, actualW * Math.max(22, currentLegRadius * 0.62));
+          const rollVx = Math.min(effSpeed, actualW * Math.max(20, currentLegRadius * (stickyActive ? 0.24 : 0.62)));
           if (chassis.velocity.x < rollVx) {
             Body.setVelocity(chassis, {
               x: chassis.velocity.x * 0.72 + rollVx * 0.28,
@@ -1988,7 +2077,7 @@
             });
           }
           if (chassis.velocity.x < effSpeed) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * timeScale, y: 0 });
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * stickySpeedMult * timeScale, y: 0 });
           }
         }
       }
@@ -2075,44 +2164,48 @@
         Body.setVelocity(mb.body, { x: vx, y: vy });
       }
 
-      // ③ Ice (미끄럼): low friction glide + frosty sparkle
-      for (const ice of courseItems.ices) {
-        if (Math.abs(chassis.position.x - ice.x) < ice.w * 0.5 && Math.abs(chassis.position.y - ice.y) < 88) {
-          Body.applyForce(chassis, chassis.position, { x: OBSTACLE_CONFIG.ice.slipBoostX * timeScale, y: 0 });
-          if (Math.random() < 0.16) {
-            particles.push({
-              x: chassis.position.x - 10, y: ice.y - 6,
-              vx: -1.5, vy: -1.2 - Math.random(),
-              life: 0.35, maxLife: 0.35, r: 3, color: "#bae6fd",
-            });
-          }
+      // ③ Ice (미끄럼): flying icy wheelspin shavings when slipping!
+      if (onIce) {
+        if (Math.random() < (currentMode === "wheel" ? 0.52 : 0.22)) {
+          particles.push({
+            x: chassis.position.x - 10 + (Math.random() - 0.5) * 14,
+            y: chassis.position.y + 24,
+            vx: -2.4 - Math.random() * 2.2,
+            vy: -1.4 - Math.random() * 1.8,
+            life: 0.38, maxLife: 0.38, r: 3.2, color: "#e0f2fe",
+          });
         }
       }
 
-      // ③ Sticky (끈끈이): slows wheels down into funny 끙끙 unless you spring/hop out!
-      for (const st of courseItems.stickies) {
-        if (Math.abs(chassis.position.x - st.x) < st.w * 0.5 && Math.abs(chassis.position.y - st.y) < 84) {
-          if (chassis.velocity.y > -2.5) {
-            const damp = currentMode === "spring" ? 0.94 : OBSTACLE_CONFIG.sticky.dampingX;
-            Body.setVelocity(chassis, {
-              x: Math.min(chassis.velocity.x * damp, OBSTACLE_CONFIG.sticky.maxSpeed),
-              y: chassis.velocity.y,
-            });
-          }
-          if (Math.random() < 0.14) {
-            particles.push({
-              x: chassis.position.x + (Math.random() - 0.5) * 20, y: st.y - 4,
-              vx: 0, vy: -1.1, life: 0.35, maxLife: 0.35, r: 3.5, color: "#f59e0b",
-            });
-          }
+      // ③ Sticky (끈끈이): ACTUALLY STICKS wheels/legs/chaos down to 0.42 max speed + gooey bubbles!
+      if (stickyActive) {
+        Body.setVelocity(chassis, {
+          x: Math.min(chassis.velocity.x * OBSTACLE_CONFIG.sticky.dampingX, OBSTACLE_CONFIG.sticky.maxSpeed),
+          y: Math.max(-0.6, chassis.velocity.y),
+        });
+        if (Math.random() < 0.36) {
+          particles.push({
+            x: chassis.position.x + (Math.random() - 0.5) * 24,
+            y: activeStickyFloorY - 4,
+            vx: (Math.random() - 0.5) * 0.6,
+            vy: -1.2 - Math.random() * 0.9,
+            life: 0.42, maxLife: 0.42, r: 4, color: "#f59e0b",
+          });
         }
       }
 
-      // ③ Wind (바람): playful breeze pushing Kkoryong
-      for (const wnd of courseItems.winds) {
-        if (Math.abs(chassis.position.x - wnd.x) < wnd.w * 0.5 && Math.abs(chassis.position.y - wnd.y) < wnd.h * 0.65) {
-          Body.applyForce(chassis, chassis.position, { x: wnd.forceX * timeScale, y: 0 });
-        }
+      // ③ Wind (바람): ACTUALLY PUSHES backward (Spring in mid-air gets blown back hard; Legs resist best!)
+      if (inWind && turboActiveSec <= 0) {
+        const airborne = legContactFrames <= 0;
+        const pushBack = currentMode === "spring" && airborne
+          ? OBSTACLE_CONFIG.wind.springAirPush
+          : currentMode === "legs"
+            ? OBSTACLE_CONFIG.wind.legPush
+            : OBSTACLE_CONFIG.wind.wheelPush;
+        Body.setVelocity(chassis, {
+          x: Math.max(-1.2, chassis.velocity.x - pushBack * timeScale),
+          y: chassis.velocity.y,
+        });
       }
 
       // ③ Gap cushion (틈 바닥 젤리 쿠션 — 유아용이라 빠지지 않고 퐁당 튕겨 올라옴!)
@@ -2233,12 +2326,17 @@
         let obstacleMult = 1.0;
         for (const st of courseItems.stickies) {
           if (Math.abs(r.x - st.x) < st.w * 0.5) {
-            obstacleMult *= r.mode === "spring" ? 1.08 : 0.56;
+            obstacleMult *= r.mode === "spring" ? 1.05 : r.mode === "legs" ? 0.44 : 0.32;
+          }
+        }
+        for (const ice of courseItems.ices) {
+          if (Math.abs(r.x - ice.x) < ice.w * 0.5) {
+            obstacleMult *= r.mode === "wheel" ? 0.56 : r.mode === "spring" ? 0.78 : 0.96;
           }
         }
         for (const wnd of courseItems.winds) {
           if (Math.abs(r.x - wnd.x) < wnd.w * 0.5) {
-            obstacleMult *= r.mode === "legs" ? 0.94 : 0.72;
+            obstacleMult *= r.mode === "legs" ? 0.94 : r.mode === "spring" ? 0.46 : 0.66;
           }
         }
         for (const z of courseItems.zones) {
@@ -3079,6 +3177,22 @@
       rctx.restore();
     }
 
+    // Visual gooey honey strands stretching from sticky puddle up onto stuck wheel/legs!
+    if (raceStarted && !raceFinished && activeHazard === "sticky" && currentMode !== "spring" && turboActiveSec <= 0) {
+      rctx.save();
+      rctx.strokeStyle = "rgba(245, 158, 11, 0.9)";
+      rctx.lineWidth = 4.5;
+      rctx.lineCap = "round";
+      const wob = Math.sin(performance.now() * 0.012) * 5;
+      for (const ox of [-18, -4, 10, 22]) {
+        rctx.beginPath();
+        rctx.moveTo(hubX + ox * 0.9, activeStickyFloorY - 2);
+        rctx.quadraticCurveTo(hubX + ox + wob, (activeStickyFloorY + hubY) * 0.5, hubX + ox * 0.65, hubY + 14);
+        rctx.stroke();
+      }
+      rctx.restore();
+    }
+
     // Comic speech bubble (shows "끙끙…!" when straining, or contextual obstacle hint)
     const bubbleText = isStraining
       ? (lang === "vi" ? "Ư ư… cố lên!" : lang === "ko" ? "끙끙… 힘내라!" : "끙끙…! · Ư ư…!")
@@ -3470,6 +3584,7 @@
         turboCount,
         isBehind,
         finalSpurtActive,
+        activeHazard,
         lang,
       };
     },
