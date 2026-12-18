@@ -295,16 +295,16 @@
     next();
   }
 
-  // ===== MOVEMENT MODE CONFIG (Cozy comedic pace — ZERO bouncing except Spring!) =====
+  // ===== MOVEMENT MODE CONFIG (Relaxed comedic pace — watch every obstacle reaction clearly!) =====
   const MODE_CONFIG = {
     wheel: {
       id: "wheel",
       icon: "⭕",
       color: "#0ea5e9",
       label: { both: "⭕ 바퀴! · Bánh xe!", ko: "⭕ 바퀴!", vi: "⭕ Bánh xe!" },
-      speed: 3.1,
-      motorOmega: 0.115,
-      traction: 0.0029,
+      speed: 2.1,
+      motorOmega: 0.088,
+      traction: 0.0024,
       restitution: 0.0,
       friction: 0.96,
       jumpImpulse: 0,
@@ -318,13 +318,13 @@
       icon: "🌀",
       color: "#a855f7",
       label: { both: "🌀 스프링! · Lò xo!", ko: "🌀 스프링!", vi: "🌀 Lò xo!" },
-      speed: 2.75,
+      speed: 1.95,
       motorOmega: 0.03,
-      traction: 0.0020,
+      traction: 0.0017,
       restitution: 0.42,
       friction: 0.72,
-      jumpImpulse: 7.4,
-      jumpIntervalMs: 820,
+      jumpImpulse: 6.9,
+      jumpIntervalMs: 1020,
       strideForce: 0,
       strideIntervalMs: 0,
       strideLift: 0,
@@ -334,15 +334,15 @@
       icon: "🦵",
       color: "#10b981",
       label: { both: "🦵 다리! · Đôi chân!", ko: "🦵 다리!", vi: "🦵 Đôi chân!" },
-      speed: 2.8,
-      motorOmega: 0.09,
-      traction: 0.0036,
+      speed: 2.0,
+      motorOmega: 0.08,
+      traction: 0.0028,
       restitution: 0.0,
       friction: 0.16,
       jumpImpulse: 0,
       jumpIntervalMs: 0,
-      strideForce: 0.0046,
-      strideIntervalMs: 320,
+      strideForce: 0.0036,
+      strideIntervalMs: 420,
       strideLift: 0,
     },
     chaos: {
@@ -350,9 +350,9 @@
       icon: "💥",
       color: "#f97316",
       label: { both: "💥 카오스! · Hỗn loạn!", ko: "💥 카오스!", vi: "💥 Hỗn loạn!" },
-      speed: 2.35,
-      motorOmega: 0.145,
-      traction: 0.0018,
+      speed: 1.7,
+      motorOmega: 0.105,
+      traction: 0.0015,
       restitution: 0.0,
       friction: 0.95,
       jumpImpulse: 0,
@@ -457,7 +457,7 @@
       skyBot: "#fef9c3",
       groundTop: "#34d399",
       groundBody: "#059669",
-      rivalSpeed: 128,
+      rivalSpeed: 90,
       obstacles: [
         { type: "step",   x: 920,  w: 68,  h: 18, steps: 2 },
         { type: "ice",    x: 1840, w: 360, h: 14 },
@@ -474,7 +474,7 @@
       skyBot: "#fef3c7",
       groundTop: "#f472b6",
       groundBody: "#db2777",
-      rivalSpeed: 138,
+      rivalSpeed: 98,
       obstacles: [
         { type: "sticky", x: 1020, w: 280, h: 14 },
         { type: "wind",   x: 2220, w: 360, h: 150, forceX: -0.0028 },
@@ -491,7 +491,7 @@
       skyBot: "#fde68a",
       groundTop: "#8b5cf6",
       groundBody: "#6d28d9",
-      rivalSpeed: 148,
+      rivalSpeed: 106,
       obstacles: [
         { type: "gap",    x: 960,  w: 160, depth: 74 },
         { type: "sticky", x: 1960, w: 270, h: 14 },
@@ -732,6 +732,7 @@
   }
 
   // ===== DOM REFS =====
+  const appEl = document.querySelector(".arcade-shell");
   const raceCanvas = document.getElementById("race-canvas");
   const rctx = raceCanvas.getContext("2d");
   const drawCanvas = document.getElementById("draw-canvas");
@@ -774,6 +775,8 @@
   const turboBarFill = document.getElementById("turbo-bar-fill");
   const btnTurbo = document.getElementById("btn-turbo");
   const turboBtnLbl = document.getElementById("turbo-btn-lbl");
+  const btnRestartRace = document.getElementById("btn-restart-race");
+  const redrawLbl = document.getElementById("redraw-lbl");
   const btnClearPad = document.getElementById("btn-clear-pad");
   const btnGoPad = document.getElementById("btn-go-pad");
   const clearLbl = document.getElementById("clear-lbl");
@@ -1013,6 +1016,7 @@
     document.getElementById("p-zig").textContent = tr("pZig");
     document.getElementById("char-lbl").textContent = tr("charLbl");
     document.getElementById("restart-lbl").textContent = tr("restartLbl");
+    if (redrawLbl) redrawLbl.textContent = lang === "vi" ? "Vẽ lại" : lang === "ko" ? "다시 그리기" : "다시 그리기";
     document.getElementById("finish-leg-label").textContent = tr("legLbl");
     document.getElementById("fm-time-lbl").textContent = tr("fmTime");
     document.getElementById("fm-stars-lbl").textContent = tr("fmStars");
@@ -1030,6 +1034,7 @@
   }
 
   function updateTurboUI() {
+    if (appEl) appEl.classList.toggle("is-racing", raceStarted);
     if (!turboDock || !turboBarFill || !btnTurbo || !turboBtnLbl) return;
     const racing = raceStarted && !raceFinished;
     if (padActionsDraw) padActionsDraw.hidden = racing;
@@ -2734,39 +2739,315 @@
     ctx.restore();
   }
 
+  function renderRichBackground(W, H, course) {
+    const nowSec = performance.now() * 0.001;
+    // 1) Rich multi-stop sky gradient
+    const sky = rctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, course.skyTop);
+    sky.addColorStop(0.62, course.skyBot);
+    sky.addColorStop(1, "#ffffff");
+    rctx.fillStyle = sky;
+    rctx.fillRect(0, 0, W, H);
+
+    rctx.save();
+    if (course.id === "rainbow") {
+      // Rotating happy sun in upper-right sky
+      const sunX = W - 76;
+      const sunY = 62;
+      rctx.save();
+      rctx.translate(sunX, sunY);
+      rctx.rotate(nowSec * 0.25);
+      rctx.strokeStyle = "rgba(254, 240, 138, 0.75)";
+      rctx.lineWidth = 4;
+      rctx.lineCap = "round";
+      for (let i = 0; i < 10; i += 1) {
+        const a = (Math.PI * 2 * i) / 10;
+        rctx.beginPath();
+        rctx.moveTo(Math.cos(a) * 28, Math.sin(a) * 28);
+        rctx.lineTo(Math.cos(a) * 40, Math.sin(a) * 40);
+        rctx.stroke();
+      }
+      rctx.restore();
+      rctx.fillStyle = "#fde047";
+      rctx.beginPath();
+      rctx.arc(sunX, sunY, 22, 0, Math.PI * 2);
+      rctx.fill();
+
+      // Giant soft 6-band pastel rainbow arch (slow parallax)
+      const rbX = ((270 - camX * 0.06) % (W + 460) + (W + 460)) % (W + 460) - 180;
+      const rbColors = ["#fda4af", "#fdba74", "#fde047", "#86efac", "#7dd3fc", "#c4b5fd"];
+      rctx.save();
+      rctx.globalAlpha = 0.42;
+      rbColors.forEach((col, idx) => {
+        rctx.strokeStyle = col;
+        rctx.lineWidth = 10;
+        rctx.beginPath();
+        rctx.arc(rbX, H - 18, 220 - idx * 10, Math.PI, 0);
+        rctx.stroke();
+      });
+      rctx.restore();
+
+      // Floating colorful hot-air balloons
+      const balloonCols = ["#f43f5e", "#f59e0b", "#38bdf8", "#a855f7"];
+      for (let i = 0; i < 4; i += 1) {
+        const bx = ((i * 210 + 90 - camX * 0.12) % (W + 240) + (W + 240)) % (W + 240) - 80;
+        const by = 68 + (i % 2) * 38 + Math.sin(nowSec * 1.4 + i * 2) * 6;
+        rctx.fillStyle = balloonCols[i];
+        rctx.beginPath();
+        rctx.arc(bx, by, 16, 0, Math.PI * 2);
+        rctx.fill();
+        rctx.fillStyle = "rgba(255,255,255,0.35)";
+        rctx.beginPath();
+        rctx.arc(bx - 4, by - 4, 6, 0, Math.PI * 2);
+        rctx.fill();
+        rctx.strokeStyle = "#92400e";
+        rctx.lineWidth = 1.4;
+        rctx.beginPath();
+        rctx.moveTo(bx - 5, by + 15); rctx.lineTo(bx - 3, by + 23);
+        rctx.moveTo(bx + 5, by + 15); rctx.lineTo(bx + 3, by + 23);
+        rctx.stroke();
+        rctx.fillStyle = "#b45309";
+        rctx.fillRect(bx - 5, by + 22, 10, 6);
+      }
+    } else if (course.id === "donut") {
+      // Twinkling candy sprinkles in sky
+      const sprCols = ["#f472b6", "#fbbf24", "#34d399", "#38bdf8", "#ffffff"];
+      for (let i = 0; i < 18; i += 1) {
+        const sx = ((i * 93 - camX * 0.08) % (W + 60) + (W + 60)) % (W + 60) - 20;
+        const sy = 26 + ((i * 47) % 140);
+        rctx.save();
+        rctx.translate(sx, sy);
+        rctx.rotate(i * 0.8 + nowSec * 0.4);
+        rctx.fillStyle = sprCols[i % sprCols.length];
+        rctx.globalAlpha = 0.65;
+        rctx.fillRect(-4, -1.6, 8, 3.2);
+        rctx.restore();
+      }
+      // Floating pastel donuts in far sky
+      const icingCols = ["#f472b6", "#fb923c", "#a78bfa"];
+      for (let i = 0; i < 3; i += 1) {
+        const dx = ((i * 250 + 110 - camX * 0.1) % (W + 260) + (W + 260)) % (W + 260) - 80;
+        const dy = 74 + (i % 2) * 34 + Math.sin(nowSec * 1.3 + i) * 5;
+        rctx.fillStyle = "#f59e0b";
+        rctx.beginPath(); rctx.arc(dx, dy, 22, 0, Math.PI * 2); rctx.fill();
+        rctx.fillStyle = icingCols[i];
+        rctx.beginPath(); rctx.arc(dx, dy, 18, 0, Math.PI * 2); rctx.fill();
+        rctx.fillStyle = course.skyBot;
+        rctx.beginPath(); rctx.arc(dx, dy, 7, 0, Math.PI * 2); rctx.fill();
+      }
+    } else {
+      // Legend Course: Golden crescent moon + twinkling stars + fairytale castle silhouettes!
+      rctx.fillStyle = "#fef08a";
+      rctx.beginPath(); rctx.arc(W - 76, 56, 22, 0, Math.PI * 2); rctx.fill();
+      rctx.fillStyle = course.skyTop;
+      rctx.beginPath(); rctx.arc(W - 67, 50, 19, 0, Math.PI * 2); rctx.fill();
+
+      for (let i = 0; i < 24; i += 1) {
+        const sx = ((i * 89 - camX * 0.05) % (W + 40) + (W + 40)) % (W + 40) - 10;
+        const sy = 18 + ((i * 53) % 135);
+        const tw = 0.4 + 0.6 * Math.abs(Math.sin(nowSec * 2.2 + i));
+        rctx.fillStyle = `rgba(254, 249, 195, ${tw.toFixed(2)})`;
+        rctx.beginPath(); rctx.arc(sx, sy, 1.5 + (i % 3) * 0.8, 0, Math.PI * 2); rctx.fill();
+      }
+      // Distant fairytale castles
+      for (let i = 0; i < 3; i += 1) {
+        const cx = ((i * 290 + 130 - camX * 0.16) % (W + 320) + (W + 320)) % (W + 320) - 110;
+        rctx.fillStyle = "rgba(109, 40, 217, 0.24)";
+        rctx.fillRect(cx - 28, H - 155, 56, 75);
+        rctx.fillRect(cx - 38, H - 180, 18, 100);
+        rctx.fillRect(cx + 20, H - 180, 18, 100);
+        rctx.fillRect(cx - 10, H - 205, 20, 125);
+        rctx.fillStyle = "rgba(245, 158, 11, 0.45)";
+        // Spire roofs
+        for (const [rx, ry, rw] of [[cx - 29, H - 180, 12], [cx + 29, H - 180, 12], [cx, H - 205, 14]]) {
+          rctx.beginPath();
+          rctx.moveTo(rx - rw, ry);
+          rctx.lineTo(rx, ry - 26);
+          rctx.lineTo(rx + rw, ry);
+          rctx.closePath();
+          rctx.fill();
+        }
+      }
+    }
+
+    // 2) Fluffy multi-puff parallax clouds (all 3 courses)
+    rctx.fillStyle = "rgba(255,255,255,0.82)";
+    for (let i = 0; i < 6; i += 1) {
+      const cx = ((i * 195 - camX * 0.2) % (W + 240) + (W + 240)) % (W + 240) - 90;
+      const cy = 36 + (i % 3) * 34;
+      rctx.beginPath();
+      rctx.arc(cx, cy, 19, 0, Math.PI * 2);
+      rctx.arc(cx + 20, cy - 7, 25, 0, Math.PI * 2);
+      rctx.arc(cx + 44, cy, 18, 0, Math.PI * 2);
+      rctx.fill();
+    }
+
+    // 3) Back layered rolling hills (0.28x parallax) + themed hilltop landmarks (windmills / lollipops / towers!)
+    const backHillCol = course.id === "rainbow" ? "#86efac" : course.id === "donut" ? "#f9a8d4" : "#c4b5fd";
+    const frontHillCol = course.id === "rainbow" ? "#4ade80" : course.id === "donut" ? "#f472b6" : "#a78bfa";
+    rctx.fillStyle = backHillCol;
+    for (let i = 0; i < 6; i += 1) {
+      const hx = ((i * 220 - camX * 0.28) % (W + 300) + (W + 300)) % (W + 300) - 110;
+      rctx.beginPath();
+      rctx.arc(hx, H + 28, 138, Math.PI, 0);
+      rctx.fill();
+
+      // Cute landmark perched on every 2nd hill!
+      if (i % 2 === 0) {
+        const ly = H - 106;
+        if (course.id === "rainbow") {
+          // Turning fairytale windmill!
+          rctx.fillStyle = "#fef3c7";
+          rctx.fillRect(hx - 7, ly - 24, 14, 28);
+          rctx.fillStyle = "#ef4444";
+          rctx.beginPath(); rctx.arc(hx, ly - 24, 8, Math.PI, 0); rctx.fill();
+          rctx.save();
+          rctx.translate(hx, ly - 22);
+          rctx.rotate(nowSec * 1.1 + i);
+          rctx.strokeStyle = "#92400e";
+          rctx.lineWidth = 2.6;
+          for (let b = 0; b < 4; b += 1) {
+            rctx.rotate(Math.PI / 2);
+            rctx.beginPath(); rctx.moveTo(0, 0); rctx.lineTo(0, -18); rctx.stroke();
+            rctx.fillStyle = "rgba(255,255,255,0.9)";
+            rctx.fillRect(1, -17, 5, 11);
+          }
+          rctx.restore();
+        } else if (course.id === "donut") {
+          // Giant pastel swirl lollipop!
+          rctx.strokeStyle = "#ffffff";
+          rctx.lineWidth = 3;
+          rctx.beginPath(); rctx.moveTo(hx, ly + 4); rctx.lineTo(hx, ly - 26); rctx.stroke();
+          rctx.fillStyle = i % 4 === 0 ? "#fb7185" : "#38bdf8";
+          rctx.beginPath(); rctx.arc(hx, ly - 32, 13, 0, Math.PI * 2); rctx.fill();
+          rctx.strokeStyle = "#ffffff";
+          rctx.lineWidth = 2;
+          rctx.beginPath(); rctx.arc(hx, ly - 32, 7, 0, Math.PI * 1.6); rctx.stroke();
+        } else {
+          // Glowing crystal spire!
+          rctx.fillStyle = "#fde047";
+          rctx.beginPath();
+          rctx.moveTo(hx - 7, ly + 4); rctx.lineTo(hx, ly - 28); rctx.lineTo(hx + 7, ly + 4);
+          rctx.closePath(); rctx.fill();
+        }
+        rctx.fillStyle = backHillCol;
+      }
+    }
+
+    // 4) Mid foreground rolling hills (0.45x parallax)
+    rctx.fillStyle = frontHillCol;
+    rctx.globalAlpha = 0.55;
+    for (let i = 0; i < 6; i += 1) {
+      const hx = ((i * 210 + 95 - camX * 0.45) % (W + 280) + (W + 280)) % (W + 280) - 100;
+      rctx.beginPath();
+      rctx.arc(hx, H + 52, 118, Math.PI, 0);
+      rctx.fill();
+    }
+    rctx.restore();
+  }
+
+  function renderTrackScenery(course) {
+    // Rich world-space trackside props: festival bunting, trees/mushrooms/candies/crystals & distance mileposts!
+    const visStart = Math.max(0, Math.floor((camX - 180) / 260) * 260);
+    const visEnd = Math.min(course.finishX - 140, camX + raceCanvas.width + 220);
+
+    // 1) Festive colorful triangle bunting garland strung behind the track!
+    const flagCols = ["#f43f5e", "#f59e0b", "#fde047", "#34d399", "#38bdf8", "#a855f7"];
+    for (let px = visStart; px <= visEnd; px += 260) {
+      const py = sampleTerrainY(px);
+      const nx = px + 260;
+      const ny = sampleTerrainY(nx);
+      // Wooden/candy garland poles
+      rctx.fillStyle = course.id === "donut" ? "#f472b6" : course.id === "legend" ? "#fbbf24" : "#d97706";
+      rctx.fillRect(px - 3, py - 92, 6, 94);
+      if (nx <= course.finishX) {
+        rctx.strokeStyle = "rgba(255,255,255,0.75)";
+        rctx.lineWidth = 2;
+        rctx.beginPath();
+        rctx.moveTo(px, py - 88);
+        rctx.quadraticCurveTo((px + nx) / 2, Math.min(py, ny) - 64, nx, ny - 88);
+        rctx.stroke();
+        // Hanging pennant flags
+        for (let k = 1; k <= 5; k += 1) {
+          const t = k / 6;
+          const fx = px + (nx - px) * t;
+          const sag = 4 * t * (1 - t) * 24;
+          const fy = py + (ny - py) * t - 88 + sag;
+          rctx.fillStyle = flagCols[(Math.floor(px / 260) + k) % flagCols.length];
+          rctx.beginPath();
+          rctx.moveTo(fx - 7, fy);
+          rctx.lineTo(fx + 7, fy);
+          rctx.lineTo(fx, fy + 14);
+          rctx.closePath();
+          rctx.fill();
+        }
+      }
+
+      // Cute themed roadside tree / candy / crystal bush between poles
+      const propX = px + 125;
+      const propY = sampleTerrainY(propX);
+      if (course.id === "rainbow") {
+        // Puffy storybook tree + red spotted mushroom
+        rctx.fillStyle = "#b45309";
+        rctx.fillRect(propX - 5, propY - 34, 10, 36);
+        rctx.fillStyle = "#16a34a";
+        rctx.beginPath();
+        rctx.arc(propX, propY - 46, 20, 0, Math.PI * 2);
+        rctx.arc(propX - 13, propY - 36, 14, 0, Math.PI * 2);
+        rctx.arc(propX + 13, propY - 36, 14, 0, Math.PI * 2);
+        rctx.fill();
+        // Red mushroom
+        rctx.fillStyle = "#fef3c7";
+        rctx.fillRect(propX + 24, propY - 12, 6, 12);
+        rctx.fillStyle = "#ef4444";
+        rctx.beginPath(); rctx.arc(propX + 27, propY - 12, 9, Math.PI, 0); rctx.fill();
+        rctx.fillStyle = "#ffffff";
+        rctx.beginPath(); rctx.arc(propX + 25, propY - 16, 2, 0, Math.PI * 2); rctx.arc(propX + 30, propY - 15, 1.8, 0, Math.PI * 2); rctx.fill();
+      } else if (course.id === "donut") {
+        // Candy tree + marshmallow puff
+        rctx.fillStyle = "#ffffff";
+        rctx.fillRect(propX - 4, propY - 36, 8, 38);
+        rctx.fillStyle = "#ec4899";
+        rctx.beginPath(); rctx.arc(propX, propY - 44, 18, 0, Math.PI * 2); rctx.fill();
+        rctx.strokeStyle = "#fde047";
+        rctx.lineWidth = 3;
+        rctx.beginPath(); rctx.arc(propX, propY - 44, 10, 0, Math.PI * 1.4); rctx.stroke();
+      } else {
+        // Glowing golden crystal cluster
+        rctx.fillStyle = "#8b5cf6";
+        rctx.beginPath(); rctx.moveTo(propX - 10, propY); rctx.lineTo(propX - 3, propY - 36); rctx.lineTo(propX + 6, propY); rctx.fill();
+        rctx.fillStyle = "#fde047";
+        rctx.beginPath(); rctx.moveTo(propX + 2, propY); rctx.lineTo(propX + 11, propY - 26); rctx.lineTo(propX + 18, propY); rctx.fill();
+      }
+    }
+
+    // 2) Cute distance signposts every 1000px ("1000m" -> "25%", "50%", "75%" progress!)
+    for (let dist = 1000; dist < course.finishX - 300; dist += 1000) {
+      if (dist < camX - 100 || dist > camX + raceCanvas.width + 100) continue;
+      const sy = sampleTerrainY(dist);
+      rctx.fillStyle = "#78350f";
+      rctx.fillRect(dist - 3, sy - 46, 6, 48);
+      rctx.fillStyle = "#fffbeb";
+      rctx.strokeStyle = "#f59e0b";
+      rctx.lineWidth = 2.2;
+      rctx.beginPath();
+      rctx.roundRect(dist - 26, sy - 66, 52, 22, 6);
+      rctx.fill();
+      rctx.stroke();
+      rctx.fillStyle = "#92400e";
+      rctx.font = "900 10.5px sans-serif";
+      rctx.textAlign = "center";
+      rctx.fillText(`${Math.round((dist / course.finishX) * 100)}% →`, dist, sy - 51);
+    }
+  }
+
   function renderRace() {
     const W = raceCanvas.width;
     const H = raceCanvas.height;
     const course = COURSES[courseIdx];
 
-    // Sky gradient
-    const sky = rctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, course.skyTop);
-    sky.addColorStop(1, course.skyBot);
-    rctx.fillStyle = sky;
-    rctx.fillRect(0, 0, W, H);
-
-    // Parallax clouds & rainbow hills
-    rctx.save();
-    rctx.fillStyle = "rgba(255,255,255,0.75)";
-    for (let i = 0; i < 6; i += 1) {
-      const cx = ((i * 210 - camX * 0.22) % (W + 240) + (W + 240)) % (W + 240) - 90;
-      const cy = 42 + (i % 3) * 32;
-      rctx.beginPath();
-      rctx.arc(cx, cy, 22, 0, Math.PI * 2);
-      rctx.arc(cx + 22, cy - 8, 28, 0, Math.PI * 2);
-      rctx.arc(cx + 48, cy, 20, 0, Math.PI * 2);
-      rctx.fill();
-    }
-    // Distant hills
-    rctx.fillStyle = "rgba(255,255,255,0.28)";
-    for (let i = 0; i < 6; i += 1) {
-      const hx = ((i * 240 - camX * 0.35) % (W + 300) + (W + 300)) % (W + 300) - 100;
-      rctx.beginPath();
-      rctx.arc(hx, H + 40, 130, Math.PI, 0);
-      rctx.fill();
-    }
-    rctx.restore();
+    // Lush 3-Theme Storybook Multi-Layer Parallax Background!
+    renderRichBackground(W, H, course);
 
     // World camera transform (with dramatic 1st-place celebration zoom-in!)
     rctx.save();
@@ -2782,6 +3063,9 @@
       rctx.translate(-W / 2, -H / 2);
     }
     rctx.translate(-camX + sx, -camY + sy);
+
+    // Trackside festival garlands, themed trees/candies/crystals & progress mileposts!
+    renderTrackScenery(course);
 
     // Draw Finish Gate (Checkered Banner + Snappable Red/Gold Finish Tape!)
     const fx = course.finishX;
@@ -3492,6 +3776,7 @@
   });
 
   document.getElementById("btn-restart-top").addEventListener("click", () => initCourse(courseIdx));
+  if (btnRestartRace) btnRestartRace.addEventListener("click", () => initCourse(courseIdx));
   document.getElementById("btn-retry").addEventListener("click", () => initCourse(courseIdx));
   document.getElementById("btn-next-course").addEventListener("click", () => initCourse((courseIdx + 1) % COURSES.length));
 

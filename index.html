@@ -105,8 +105,23 @@
         </div>
       </section>
 
-      <!-- Bottom Interactive Draw Pad & Character/Preset Dock -->
-      <section class="control-deck">
+      <!-- Immersive Race Control Bar (replaces draw pad once race begins!) -->
+      <section class="race-bar" id="turbo-dock" hidden>
+        <div class="turbo-bar-track">
+          <div class="turbo-bar-fill" id="turbo-bar-fill"></div>
+        </div>
+        <div class="race-bar-row">
+          <button type="button" id="btn-turbo" class="turbo-btn">
+            <span id="turbo-btn-lbl">⚡ 응원 탭! 힘내라! · Cổ vũ!</span>
+          </button>
+          <button type="button" id="btn-restart-race" class="race-redraw-btn" title="다시 그리기">
+            ✏️ <span id="redraw-lbl">다시 그리기</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Bottom Interactive Draw Pad & Character/Preset Dock (hidden during race for full immersion!) -->
+      <section class="control-deck" id="control-deck">
         <div class="pad-column">
           <div class="pad-header">
             <span id="pad-title">✏️ 다리를 자유롭게 여러 번 그린 뒤 출발!</span>
@@ -118,14 +133,6 @@
           <div class="pad-actions" id="pad-actions-draw">
             <button type="button" id="btn-clear-pad" class="pad-clear-btn">🗑️ <span id="clear-lbl">지우기 · Xóa</span></button>
             <button type="button" id="btn-go-pad" class="pad-go-btn" disabled>🚀 <span id="go-lbl">출발! · Chạy!</span></button>
-          </div>
-          <div class="turbo-dock" id="turbo-dock" hidden>
-            <div class="turbo-bar-track">
-              <div class="turbo-bar-fill" id="turbo-bar-fill"></div>
-            </div>
-            <button type="button" id="btn-turbo" class="turbo-btn">
-              <span id="turbo-btn-lbl">⚡ 응원 탭! 힘내라! · Cổ vũ!</span>
-            </button>
           </div>
         </div>
 

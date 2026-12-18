@@ -375,6 +375,56 @@ html, body {
   border-radius: 18px;
   overflow: hidden;
   box-shadow: 0 10px 24px rgba(39, 31, 62, 0.12);
+  transition: aspect-ratio 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* Full-Immersion Racing Mode: draw pad disappears, race stage expands big & bold with 1:1 crisp aspect ratio! */
+.arcade-shell.is-racing {
+  max-width: 860px;
+}
+
+.arcade-shell.is-racing .control-deck {
+  display: none !important;
+}
+
+.arcade-shell.is-racing .stage-wrap {
+  aspect-ratio: 3 / 2;
+  width: 100%;
+  box-shadow: 0 14px 34px rgba(39, 31, 62, 0.18);
+}
+
+.race-bar {
+  background: var(--card);
+  border: 2px solid #f472b6;
+  border-radius: 16px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 6px 18px rgba(236, 72, 153, 0.14);
+}
+
+.race-bar-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.race-redraw-btn {
+  border: 1.5px solid #cbd5e1;
+  border-radius: 13px;
+  padding: 9px 13px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  background: #f8fafc;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.race-redraw-btn:hover {
+  background: #f1f5f9;
 }
 
 #race-canvas {
