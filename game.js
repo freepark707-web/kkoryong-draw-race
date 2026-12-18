@@ -119,11 +119,12 @@
   };
   const tr = (k) => (I18N[lang] && I18N[lang][k]) || I18N.both[k] || k;
 
-  // ===== AUDIO ENGINE (Pure Web Audio Arcade SFX Only — No Voiceover/Dubbing) =====
+  // ===== V29 LUXURY STUDIO AUDIO ENGINE (ElevenLabs Mastered SFX + Web Audio Studio Bus) =====
   let soundOn = true;
   try {
     if (localStorage.getItem("kkoryong-draw-sound") === "0") soundOn = false;
   } catch (_) {}
+  if (window.KKORYONG_SFX) window.KKORYONG_SFX.setEnabled(soundOn);
   let audioCtx = null;
 
   function ensureCtx() {
@@ -133,6 +134,11 @@
     }
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     return audioCtx;
+  }
+
+  function playStudio(key, opts) {
+    if (!soundOn) return false;
+    return Boolean(window.KKORYONG_SFX && window.KKORYONG_SFX.play(key, opts));
   }
 
   function tone(freq, dur = 0.12, type = "sine", vol = 0.13, delay = 0, slide = null) {
@@ -154,56 +160,87 @@
     osc.stop(now + dur + 0.02);
   }
 
-  function sfxSwap() {
+  function sfxUiClick(rate = 1.0) {
+    if (playStudio("ui_click", { vol: 0.48, rate, pitchJitter: 0.04, minIntervalMs: 40 })) return;
+    tone(520 * rate, 0.05, "triangle", 0.08, 0, 680 * rate);
+  }
+  function sfxDrawPop() {
+    if (playStudio("draw_pop", { vol: 0.44, rate: 1.0, pitchJitter: 0.08, minIntervalMs: 60 })) return;
+    tone(480, 0.05, "sine", 0.08, 0, 640);
+  }
+  function sfxCountdownTick(remainSec = 3) {
+    const rate = remainSec <= 1 ? 1.18 : remainSec === 2 ? 1.08 : 0.98;
+    if (playStudio("countdown_tick", { vol: 0.65, rate, minIntervalMs: 250 })) return;
+    tone(660 * rate, 0.08, "triangle", 0.12);
+  }
+  function sfxUnlockFanfare() {
+    if (playStudio("unlock_fanfare", { vol: 0.88, rate: 1.0 })) return;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.18, "triangle", 0.12, i * 0.06));
+  }
+  function sfxSwap(shapeHint = null) {
+    const rateMap = { wheel: 0.96, hook: 1.02, spider: 1.10, spring: 1.16, star: 1.22, square: 0.90 };
+    const rate = rateMap[shapeHint || currentShapeKind] || 1.0;
+    if (playStudio("swap_morph", { vol: 0.72, rate, pitchJitter: 0.03, minIntervalMs: 70 })) return;
     tone(360, 0.1, "triangle", 0.14, 0, 740);
     tone(660, 0.12, "sine", 0.1, 0.05, 990);
   }
   function sfxStar(n) {
+    const rates = [1.0, 1.06, 1.12, 1.19, 1.26, 1.33, 1.41, 1.50];
+    const rate = rates[(n || 0) % rates.length];
+    if (playStudio("star_coin", { vol: 0.66, rate, minIntervalMs: 45 })) return;
     const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
     const f = scale[n % scale.length];
     tone(f, 0.14, "sine", 0.14, 0, f * 1.15);
     tone(f * 1.5, 0.14, "triangle", 0.08, 0.04);
   }
   function sfxBounce() {
+    if (playStudio("bounce_boing", { vol: 0.68, rate: 1.0, pitchJitter: 0.06, minIntervalMs: 110 })) return;
     tone(220, 0.22, "sine", 0.16, 0, 680);
   }
   function sfxBoost() {
+    if (playStudio("boost_pad", { vol: 0.74, rate: 1.0, pitchJitter: 0.04, minIntervalMs: 160 })) return;
     tone(420, 0.25, "sawtooth", 0.08, 0, 1120);
   }
   function sfxGrunt(intensity = 0.5) {
-    // Cute cartoon "끙~!" / "으으~!" strain vocal wobble (kid-friendly, never scary)
+    if (playStudio("grunt_cute", { vol: 0.42 + intensity * 0.16, rate: 0.92 + intensity * 0.18, minIntervalMs: 420 })) return;
     const base = 170 + intensity * 45;
     tone(base, 0.16, "triangle", 0.11, 0, base * 0.84);
     tone(base * 1.18, 0.14, "sine", 0.07, 0.07, base * 1.32);
   }
   function sfxEggCrack() {
+    if (playStudio("egg_crack", { vol: 0.78, rate: 1.0, minIntervalMs: 120 })) return;
     tone(520, 0.08, "triangle", 0.16, 0, 880);
     tone(780, 0.11, "sine", 0.14, 0.05, 1240);
     tone(1046, 0.14, "sine", 0.12, 0.11, 1480);
   }
   function sfxJumbo() {
+    if (playStudio("jumbo_power", { vol: 0.80, rate: 1.0, minIntervalMs: 150 })) return;
     tone(180, 0.18, "sawtooth", 0.12, 0, 440);
     tone(260, 0.22, "triangle", 0.14, 0.08, 660);
   }
   function sfxRocket() {
+    if (playStudio("rocket_dash", { vol: 0.78, rate: 1.0, minIntervalMs: 180 })) return;
     tone(320, 0.28, "sawtooth", 0.09, 0, 1280);
     tone(640, 0.22, "sine", 0.11, 0.06, 1520);
   }
   function sfxThunder() {
+    if (playStudio("thunder_zap", { vol: 0.76, rate: 1.0, pitchJitter: 0.05, minIntervalMs: 180 })) return;
     tone(240, 0.12, "sawtooth", 0.13, 0, 95);
     tone(880, 0.08, "square", 0.09, 0.04, 320);
     tone(150, 0.22, "triangle", 0.12, 0.09, 68);
   }
   function sfxHoneyDrop() {
+    if (playStudio("honey_splat", { vol: 0.64, rate: 0.92, pitchJitter: 0.06, minIntervalMs: 180 })) return;
     tone(420, 0.14, "sine", 0.13, 0, 220);
     tone(260, 0.16, "triangle", 0.11, 0.07, 190);
   }
   function sfxFirework(delay = 0) {
     if (!soundOn) return;
+    const pan = (Math.random() - 0.5) * 1.1;
+    if (playStudio("firework_pop", { vol: 0.66, rate: 1.0, pitchJitter: 0.14, delay, pan })) return;
     const ctx = ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime + delay;
-    // Crisp firework POP burst + sparkling high chimes
     const dur = 0.22;
     const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
     const data = buf.getChannelData(0);
@@ -223,51 +260,50 @@
     g.connect(ctx.destination);
     src.start(now);
     src.stop(now + dur + 0.02);
-    // Sparkle cascade notes
-    [1318.5, 1567.98, 2093.0].forEach((f, idx) => {
-      tone(f, 0.14, "sine", 0.065, delay + 0.04 + idx * 0.045, f * 1.08);
-    });
   }
 
   function sfxWin() {
-    // Grand Mario-Kart / Olympic podium brass fanfare + 3 booming fireworks!
-    const melody = [
-      { f: 523.25, t: 0.00, d: 0.14 }, // C5
-      { f: 659.25, t: 0.12, d: 0.14 }, // E5
-      { f: 783.99, t: 0.24, d: 0.14 }, // G5
-      { f: 1046.5, t: 0.36, d: 0.30 }, // C6!
-      { f: 783.99, t: 0.64, d: 0.14 }, // G5
-      { f: 1046.5, t: 0.78, d: 0.62 }, // C6!! (grand hold)
-    ];
-    for (const n of melody) {
-      tone(n.f, n.d, "triangle", 0.16, n.t);
-      tone(n.f * 0.5, n.d, "sawtooth", 0.06, n.t);
-      tone(n.f * 1.5, n.d * 0.85, "sine", 0.055, n.t + 0.01);
+    if (playStudio("win_fanfare", { vol: 0.92, rate: 1.0 })) {
+      sfxFirework(0.32);
+      sfxFirework(0.85);
+      sfxFirework(1.45);
+      return;
     }
-    // Final shimmering triumphant C-major chord
-    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f) => {
-      tone(f, 0.75, "sine", 0.06, 0.80);
-    });
+    const melody = [
+      { f: 523.25, t: 0.00, d: 0.14 },
+      { f: 659.25, t: 0.12, d: 0.14 },
+      { f: 783.99, t: 0.24, d: 0.14 },
+      { f: 1046.5, t: 0.36, d: 0.30 },
+      { f: 783.99, t: 0.64, d: 0.14 },
+      { f: 1046.5, t: 0.78, d: 0.62 },
+    ];
+    for (const n of melody) tone(n.f, n.d, "triangle", 0.16, n.t);
     sfxFirework(0.18);
     sfxFirework(0.55);
     sfxFirework(0.95);
   }
   function sfxLose() {
+    if (playStudio("lose_aww", { vol: 0.80, rate: 1.0 })) return;
     [440, 392, 330, 293.66].forEach((f, i) => tone(f, 0.2, "sine", 0.11, i * 0.1));
   }
   function sfxCheerTap(pct = 50) {
+    const rate = 0.86 + Math.min(100, Math.max(0, pct)) * 0.0052;
+    if (playStudio("cheer_tap", { vol: 0.56, rate, minIntervalMs: 55 })) return;
     const f = 360 + pct * 4.2;
     tone(f, 0.08, "triangle", 0.09, 0, f * 1.18);
   }
   function sfxTurboLaunch() {
+    if (playStudio("turbo_launch", { vol: 0.84, rate: 1.0, minIntervalMs: 250 })) return;
     tone(320, 0.34, "sawtooth", 0.09, 0, 1180);
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.18, "triangle", 0.11, i * 0.045));
   }
   function sfxOvertaken() {
+    if (playStudio("overtaken", { vol: 0.62, rate: 1.0, minIntervalMs: 450 })) return;
     tone(520, 0.11, "square", 0.06, 0, 390);
     tone(390, 0.14, "square", 0.06, 0.12, 310);
   }
   function sfxOvertake() {
+    if (playStudio("overtake", { vol: 0.76, rate: 1.0, pitchJitter: 0.04, minIntervalMs: 380 })) return;
     tone(587.33, 0.11, "triangle", 0.12, 0, 880);
     tone(880, 0.16, "sine", 0.11, 0.09, 1174.66);
   }
@@ -276,26 +312,27 @@
     tone(84, 0.11, "sine", 0.09, 0.14, 52);
   }
   function sfxSticky() {
-    // Squelchy cartoon honey/glue stick sound!
+    if (playStudio("honey_splat", { vol: 0.62, rate: 1.04, pitchJitter: 0.07, minIntervalMs: 360 })) return;
     tone(190, 0.12, "triangle", 0.10, 0, 95);
     tone(120, 0.10, "sine", 0.08, 0.08, 240);
   }
   function sfxSlip() {
-    // Classic cartoon banana/ice slide whistle!
+    if (playStudio("ice_slip", { vol: 0.66, rate: 1.0, pitchJitter: 0.06, minIntervalMs: 420 })) return;
     tone(420, 0.14, "sine", 0.10, 0, 980);
     tone(980, 0.14, "sine", 0.08, 0.13, 360);
   }
   function sfxWind() {
+    if (playStudio("wind_gust", { vol: 0.56, rate: 1.0, pitchJitter: 0.06, minIntervalMs: 550 })) return;
     tone(260, 0.22, "sine", 0.06, 0, 175);
   }
   function sfxRaceStart() {
-    // Crisp arcade start signal ("삐-삐-삐잉!") — pure SFX, zero voiceover!
+    if (playStudio("race_start", { vol: 0.86, rate: 1.0 })) return;
     tone(523.25, 0.08, "triangle", 0.13, 0.00);
     tone(659.25, 0.08, "triangle", 0.13, 0.08);
     tone(1046.5, 0.20, "sine", 0.16, 0.16, 1174.66);
   }
   function sfxSplash() {
-    // Crisp bubbly water paddle splash!
+    if (playStudio("water_splash", { vol: 0.58, rate: 1.0, pitchJitter: 0.09, minIntervalMs: 260 })) return;
     tone(320, 0.09, "sine", 0.09, 0.00, 560);
     tone(480, 0.10, "triangle", 0.07, 0.04, 240);
   }
@@ -1593,6 +1630,7 @@
   const HAND_DRAW_ONLY_SEC = 20.0;
   let presetButtonsUnlocked = false;
   let lastLockCountdownText = "";
+  let lastLockCountdownTick = -1;
 
   function jitterStroke(pts, amp = 2.6) {
     return pts.map((p) => ({
@@ -1666,10 +1704,15 @@
         lbl.classList.toggle("is-hand-lock", locked);
       }
     }
+    // Crisp Nintendo countdown pip on the final 3, 2, 1 seconds before 6-shape unlock!
+    if (raceStarted && !raceFinished && locked && remain >= 1 && remain <= 3 && remain !== lastLockCountdownTick) {
+      lastLockCountdownTick = remain;
+      sfxCountdownTick(remain);
+    }
     // Fire ONE-TIME unlock celebration right at 20.0s!
     if (raceStarted && !raceFinished && !locked && !presetButtonsUnlocked) {
       presetButtonsUnlocked = true;
-      sfxSwap();
+      sfxUnlockFanfare();
       if (chassis) spawnParticles(chassis.position.x, chassis.position.y - 16, "#f59e0b", 22);
       showSpeech(
         lang === "vi" ? "🔓 MỞ KHÓA 6 HÌNH BIẾN HÌNH!!" : lang === "ko" ? "🔓 원터치 변신 6종 오픈!!" : "🔓 원터치 변신 오픈!! · MỞ 6 HÌNH!!",
@@ -2644,7 +2687,9 @@
   }
 
   function sfxStep() {
-    tone(190 + (stridePhase > 0 ? 45 : 0), 0.06, "triangle", 0.08, 0, 130);
+    const isRight = stridePhase > 0;
+    if (playStudio("step_thump", { vol: 0.36, rate: isRight ? 1.07 : 0.94, pitchJitter: 0.04, pan: isRight ? 0.18 : -0.18, minIntervalMs: 130 })) return;
+    tone(190 + (isRight ? 45 : 0), 0.06, "triangle", 0.08, 0, 130);
   }
 
   function createWheelBody(hubX, hubY, radius, modeCfg, hubOffsetY) {
@@ -3057,6 +3102,7 @@
     elapsedSec = 0;
     presetButtonsUnlocked = false;
     lastLockCountdownText = "";
+    lastLockCountdownTick = -1;
     updatePresetLockUI();
     starsCollected = 0;
     swapCount = 0;
@@ -6766,6 +6812,7 @@
     }
     if (rawStroke.length >= 2) {
       pendingStrokes.push(rawStroke.slice());
+      sfxDrawPop();
     }
     rawStroke = [];
     renderPendingPad();
@@ -6775,7 +6822,7 @@
   drawCanvas.addEventListener("pointerup", finishStroke);
   drawCanvas.addEventListener("pointercancel", finishStroke);
 
-  if (btnClearPad) btnClearPad.addEventListener("click", clearPendingStrokes);
+  if (btnClearPad) btnClearPad.addEventListener("click", () => { sfxUiClick(0.92); clearPendingStrokes(); });
   if (btnGoPad) btnGoPad.addEventListener("click", applyPendingStrokes);
   if (btnTurbo) btnTurbo.addEventListener("click", () => triggerCheerOrTurbo(false));
   if (btnSwapLeg) {
@@ -6838,11 +6885,12 @@
   });
 
   document.querySelectorAll(".course-tab").forEach((btn) => {
-    btn.addEventListener("click", () => initCourse(Number(btn.dataset.course)));
+    btn.addEventListener("click", () => { sfxUiClick(1.06); initCourse(Number(btn.dataset.course)); });
   });
 
   document.querySelectorAll(".lang-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
+      sfxUiClick(1.12);
       lang = btn.dataset.lang;
       try { localStorage.setItem("kkoryong-draw-lang", lang); } catch (_) {}
       updateAllText();
@@ -6851,15 +6899,16 @@
 
   soundBtn.addEventListener("click", () => {
     soundOn = !soundOn;
+    if (window.KKORYONG_SFX) window.KKORYONG_SFX.setEnabled(soundOn);
     try { localStorage.setItem("kkoryong-draw-sound", soundOn ? "1" : "0"); } catch (_) {}
     soundBtn.textContent = soundOn ? "🔊" : "🔇";
     if (soundOn) sfxSwap();
   });
 
-  document.getElementById("btn-restart-top").addEventListener("click", () => initCourse(courseIdx));
-  if (btnRestartRace) btnRestartRace.addEventListener("click", () => initCourse(courseIdx));
-  document.getElementById("btn-retry").addEventListener("click", () => initCourse(courseIdx));
-  document.getElementById("btn-next-course").addEventListener("click", () => initCourse((courseIdx + 1) % COURSES.length));
+  document.getElementById("btn-restart-top").addEventListener("click", () => { sfxUiClick(0.94); initCourse(courseIdx); });
+  if (btnRestartRace) btnRestartRace.addEventListener("click", () => { sfxUiClick(0.94); initCourse(courseIdx); });
+  document.getElementById("btn-retry").addEventListener("click", () => { sfxUiClick(1.0); initCourse(courseIdx); });
+  document.getElementById("btn-next-course").addEventListener("click", () => { sfxUiClick(1.12); initCourse((courseIdx + 1) % COURSES.length); });
 
   if (btnShareGhost) {
     btnShareGhost.addEventListener("click", async () => {
@@ -7006,6 +7055,7 @@
         waterCount: (courseItems.waters || []).length,
         biomeGateCount: (courseItems.biomeGates || []).length,
         is3DReady: Boolean(window.KKORYONG_3D && window.KKORYONG_3D.isReady()),
+        sfx: window.KKORYONG_SFX ? window.KKORYONG_SFX.getStats() : null,
         climbAssistCount,
         activeItemType,
         activeItemSec: Number(activeItemSec.toFixed(2)),
