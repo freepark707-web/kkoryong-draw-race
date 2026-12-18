@@ -319,10 +319,10 @@
       color: "#f97316",
       label: { both: "💥 카오스! · Hỗn loạn!", ko: "💥 카오스!", vi: "💥 Hỗn loạn!" },
       speed: 2.35,
-      motorOmega: 0.13,
-      traction: 0.0034,
+      motorOmega: 0.145,
+      traction: 0.0018,
       restitution: 0.0,
-      friction: 1.0,
+      friction: 0.95,
       jumpImpulse: 0,
       jumpIntervalMs: 0,
       strideForce: 0,
@@ -1272,7 +1272,7 @@
 
     const compound = Body.create({
       parts,
-      density: 0.0014,
+      density: modeCfg.id === "chaos" ? 0.0032 : 0.0014,
       friction: modeCfg.friction,
       frictionAir: 0.012,
       restitution: modeCfg.restitution,
@@ -1705,26 +1705,27 @@
           }
         }
       } else {
-        // 💥 CHAOS MODE: Grounded clunky hip-pivot polygon tumbling (ZERO bouncing into air!)
+        // 💥 CHAOS MODE: True 1:1 corner-over-corner rolling (△ / □ / ☆ / ★ visibly tumble 360°+, NEVER slide!)
         const targetW = mCfg.motorOmega * timeScale;
-        Body.setAngularVelocity(legA, legA.angularVelocity * 0.45 + targetW * 0.55);
-        if (legB) Body.setAngularVelocity(legB, legB.angularVelocity * 0.45 + targetW * 0.55);
-        chaosRattleTimer -= effMs;
+        // Firm electric-motor angular velocity + gentle direct angular step so flat edges ALWAYS tip up onto corners!
+        Body.setAngularVelocity(legA, targetW);
+        if (legA.angularVelocity < targetW * 0.55) {
+          Body.setAngle(legA, legA.angle + targetW * 0.45);
+        }
+        if (legB) Body.setAngularVelocity(legB, targetW);
         if (legContactFrames > 0) {
           legContactFrames -= 1;
-          if (chassis.velocity.x < mCfg.speed) {
-            const gripPush = mCfg.traction * (0.82 + currentLegRadius / 72);
-            Body.applyForce(chassis, chassis.position, { x: gripPush * timeScale, y: 0 });
-          }
-          if (chaosRattleTimer <= 0 && !isDrawing) {
-            chaosRattleTimer = 340 + Math.random() * 240;
+          // Couple horizontal speed strictly to ACTUAL polygon rotation (v = ω_actual * R_eff) -> 0 sledding!
+          const actualW = Math.max(0, legA.angularVelocity);
+          const rollVx = Math.min(mCfg.speed, actualW * Math.max(22, currentLegRadius * 0.62));
+          if (chassis.velocity.x < rollVx) {
             Body.setVelocity(chassis, {
-              x: Math.min(mCfg.speed, Math.max(0.85, chassis.velocity.x + 0.35 + (Math.random() - 0.3) * 0.35)),
-              y: Math.max(0, chassis.velocity.y),
+              x: chassis.velocity.x * 0.72 + rollVx * 0.28,
+              y: chassis.velocity.y,
             });
           }
-          if (chassis.velocity.y < -0.5 && launchGraceTimer <= 0) {
-            Body.setVelocity(chassis, { x: chassis.velocity.x, y: chassis.velocity.y * 0.35 });
+          if (chassis.velocity.x < mCfg.speed) {
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * timeScale, y: 0 });
           }
         }
       }
@@ -1865,8 +1866,12 @@
 
       if (launchGraceTimer > 0) launchGraceTimer = Math.max(0, launchGraceTimer - effDt);
 
-      // Smart climb-aware anti-bounce: 0 flat-ground hopping when cruising (vx > 1.6), allows step/slope climbing when slowed!
-      const nonSpringUpCap = chassis.velocity.x > 1.6 ? -1.2 : -4.5;
+      // Smart climb-aware anti-bounce:
+      // - Wheel/Legs cruising on flats: 0 bouncing (-1.2); climbing when slowed: -4.5
+      // - Chaos polygons (△/□/☆): allow natural corner-lift (-3.0) so flat sides roll cleanly over corners instead of sledding!
+      const nonSpringUpCap = currentMode === "chaos"
+        ? (chassis.velocity.x > 1.3 ? -2.0 : -4.2)
+        : (chassis.velocity.x > 1.6 ? -1.2 : -4.5);
       const maxUpVel = currentMode === "spring" ? -(MODE_CONFIG.spring.jumpImpulse + 1.2) : nonSpringUpCap;
       if (launchGraceTimer <= 0 && chassis.velocity.y < maxUpVel) {
         Body.setVelocity(chassis, { x: chassis.velocity.x, y: maxUpVel });
@@ -1887,9 +1892,11 @@
       Body.setAngularVelocity(legA, 0);
     }
 
-    // Post-step climb-aware anti-bounce for non-spring modes (0 bounce on flats, smooth climbing on steps/slopes!)
+    // Post-step climb-aware anti-bounce for non-spring modes (allows chaos corner-lift & step climbing, zero air hops!)
     if (legA && currentMode !== "spring" && launchGraceTimer <= 0) {
-      const postUpCap = chassis.velocity.x > 1.6 ? -1.2 : -4.5;
+      const postUpCap = currentMode === "chaos"
+        ? (chassis.velocity.x > 1.3 ? -2.0 : -4.2)
+        : (chassis.velocity.x > 1.6 ? -1.2 : -4.5);
       if (chassis.velocity.y < postUpCap) {
         Body.setVelocity(chassis, { x: chassis.velocity.x, y: postUpCap });
       }
