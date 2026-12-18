@@ -267,11 +267,11 @@
       icon: "💥",
       color: "#f97316",
       label: { both: "💥 카오스! · Hỗn loạn!", ko: "💥 카오스!", vi: "💥 Hỗn loạn!" },
-      speed: 2.05,
+      speed: 2.35,
       motorOmega: 0.13,
-      traction: 0.0028,
+      traction: 0.0034,
       restitution: 0.0,
-      friction: 0.92,
+      friction: 1.0,
       jumpImpulse: 0,
       jumpIntervalMs: 0,
       strideForce: 0,
@@ -348,7 +348,7 @@
     maxBlushAlpha: 0.78,   // Vivid comic crimson face tint at peak strain!
     sweatIntervalMs: 210,  // Flying blue sweat droplets + steam puffs
     gruntIntervalMs: 740,  // Cute WebAudio "끙~!" interval
-    autoHopSec: 3.6,       // Kid-safe friendly hop if stuck too long
+    autoHopSec: 2.2,       // Kid-safe guaranteed "영차!" climb hop after funny 끙끙 so EVERY shape finishes!
   };
 
   // ===== ③ OBSTACLE / TRAP CONFIG (9 kid-friendly types, tuned for fun visible reactions!) =====
@@ -376,9 +376,9 @@
       groundBody: "#059669",
       rivalSpeed: 128,
       obstacles: [
-        { type: "step",   x: 920,  w: 64,  h: 26, steps: 2 },
+        { type: "step",   x: 920,  w: 68,  h: 18, steps: 2 },
         { type: "ice",    x: 1840, w: 360, h: 14 },
-        { type: "slope",  x: 2740, w: 340, rise: 82, flatAfter: 260 },
+        { type: "slope",  x: 2740, w: 340, rise: 78, flatAfter: 260 },
         { type: "bounce", x: 3960, w: 88,  h: 18 },
       ],
       stars: [[480, 255], [960, 210], [1840, 255], [2900, 190], [3220, 170], [3980, 125], [4680, 245]],
@@ -395,8 +395,8 @@
       obstacles: [
         { type: "sticky", x: 1020, w: 280, h: 14 },
         { type: "wind",   x: 2220, w: 360, h: 150, forceX: -0.0028 },
-        { type: "wall",   x: 3420, w: 46,  h: 72 },
-        { type: "moving", x: 4580, w: 130, h: 20, axis: "y", range: 34, speedHz: 0.5 },
+        { type: "wall",   x: 3420, w: 46,  h: 50 },
+        { type: "moving", x: 4580, w: 130, h: 20, axis: "y", range: 26, speedHz: 0.45 },
       ],
       stars: [[520, 255], [1040, 235], [2240, 230], [3420, 185], [4580, 185], [5280, 245]],
     },
@@ -413,8 +413,8 @@
         { type: "gap",    x: 960,  w: 160, depth: 74 },
         { type: "sticky", x: 1960, w: 270, h: 14 },
         { type: "wind",   x: 3020, w: 340, h: 150, forceX: -0.0030 },
-        { type: "moving", x: 4080, w: 130, h: 20, axis: "x", range: 64, speedHz: 0.45 },
-        { type: "wall",   x: 5040, w: 48,  h: 76 },
+        { type: "moving", x: 4080, w: 130, h: 20, axis: "x", range: 56, speedHz: 0.42 },
+        { type: "wall",   x: 5040, w: 48,  h: 52 },
         { type: "bounce", x: 5620, w: 90,  h: 18 },
       ],
       stars: [[480, 255], [960, 215], [1980, 235], [3020, 225], [4080, 210], [5040, 180], [5680, 145], [6080, 245]],
@@ -585,11 +585,13 @@
   }
 
   function addBox(world, x, y, w, h, fill, stroke, tag = "box") {
+    const bevel = (tag === "stairs" || tag === "wallBlock") ? Math.min(7, Math.floor(Math.min(w, h) * 0.28)) : 0;
     const body = Bodies.rectangle(x, y, w, h, {
       isStatic: true,
       friction: 0.98,
-      restitution: 0.05,
+      restitution: 0.02,
       label: tag,
+      chamfer: bevel > 0 ? { radius: bevel } : undefined,
       collisionFilter: { category: CAT_GROUND },
     });
     World.add(world, body);
@@ -724,6 +726,7 @@
   let swapCount = 0;
   let legContactFrames = 0;
   let stuckTimer = 0;
+  let lastProgressX = 110;
   let launchGraceTimer = 0;
   let speechBubble = { text: "", timer: 0 };
 
@@ -1479,6 +1482,7 @@
     swapCount = 0;
     legContactFrames = 0;
     stuckTimer = 0;
+    lastProgressX = 110;
     launchGraceTimer = 0;
     speechBubble = { text: "", timer: 0 };
     const startRivalMode = RIVAL_CONFIG.modes[Math.floor(Math.random() * RIVAL_CONFIG.modes.length)];
@@ -1607,7 +1611,8 @@
           if (legContactFrames > 0 && !isDrawing) {
             legStepCount += 1;
             const nextVx = Math.min(mCfg.speed, Math.max(chassis.velocity.x + 0.9, 2.2));
-            Body.setVelocity(chassis, { x: nextVx, y: Math.max(0, chassis.velocity.y) });
+            const nextVy = launchGraceTimer > 0 ? chassis.velocity.y : Math.max(-2.6, Math.min(chassis.velocity.y, 2.0));
+            Body.setVelocity(chassis, { x: nextVx, y: nextVy });
             Body.applyForce(chassis, chassis.position, { x: mCfg.strideForce * timeScale, y: 0 });
             sfxStep();
             spawnParticles(chassis.position.x - 6, chassis.position.y + currentLegRadius * 0.7, mCfg.color, 4);
@@ -1707,16 +1712,22 @@
         }
       }
 
-      // Kid-safe friendly hop if stuck too long (gives player time to see funny 끙끙 strain first!)
-      if (Math.abs(chassis.velocity.x) < 0.35 && !editingMidRace) {
-        stuckTimer += effDt;
-        if (stuckTimer > STRAIN_CONFIG.autoHopSec) {
+      // Kid-safe guaranteed "영차!" climb boost measured by REAL horizontal progress (100% unstickable in ANY mode!)
+      if (!editingMidRace) {
+        if (chassis.position.x > lastProgressX + 18) {
+          lastProgressX = chassis.position.x;
           stuckTimer = 0;
-          launchGraceTimer = 0.7;
-          Body.setVelocity(chassis, { x: 2.6, y: -5.2 });
+        } else {
+          stuckTimer += effDt;
+          if (stuckTimer > STRAIN_CONFIG.autoHopSec) {
+            stuckTimer = 0;
+            launchGraceTimer = 0.85;
+            Body.setVelocity(chassis, { x: 3.6, y: -8.8 });
+            if (legA) Body.setVelocity(legA, { x: 3.6, y: -8.8 });
+            if (legB) Body.setVelocity(legB, { x: 3.6, y: -8.8 });
+            sfxBounce();
+          }
         }
-      } else {
-        stuckTimer = Math.max(0, stuckTimer - effDt * 2);
       }
 
       // ③ Moving platforms (kinematic smooth oscillation)
@@ -1784,8 +1795,9 @@
 
       if (launchGraceTimer > 0) launchGraceTimer = Math.max(0, launchGraceTimer - effDt);
 
-      // Strictly ZERO vertical hopping/bouncing unless mode === "spring" or launched by trampoline/gap/autoHop!
-      const maxUpVel = currentMode === "spring" ? -(MODE_CONFIG.spring.jumpImpulse + 1.2) : -1.55;
+      // Smart climb-aware anti-bounce: 0 flat-ground hopping when cruising (vx > 1.6), allows step/slope climbing when slowed!
+      const nonSpringUpCap = chassis.velocity.x > 1.6 ? -1.2 : -4.5;
+      const maxUpVel = currentMode === "spring" ? -(MODE_CONFIG.spring.jumpImpulse + 1.2) : nonSpringUpCap;
       if (launchGraceTimer <= 0 && chassis.velocity.y < maxUpVel) {
         Body.setVelocity(chassis, { x: chassis.velocity.x, y: maxUpVel });
       }
@@ -1805,16 +1817,17 @@
       Body.setAngularVelocity(legA, 0);
     }
 
-    // Post-step anti-bounce clamp for non-spring modes (allows smooth step/slope climb, zero air hops!)
+    // Post-step climb-aware anti-bounce for non-spring modes (0 bounce on flats, smooth climbing on steps/slopes!)
     if (legA && currentMode !== "spring" && launchGraceTimer <= 0) {
-      if (chassis.velocity.y < -1.55) {
-        Body.setVelocity(chassis, { x: chassis.velocity.x, y: -1.55 });
+      const postUpCap = chassis.velocity.x > 1.6 ? -1.2 : -4.5;
+      if (chassis.velocity.y < postUpCap) {
+        Body.setVelocity(chassis, { x: chassis.velocity.x, y: postUpCap });
       }
-      if (legA.velocity.y < -1.8) {
-        Body.setVelocity(legA, { x: legA.velocity.x, y: -1.8 });
+      if (legA.velocity.y < postUpCap - 0.3) {
+        Body.setVelocity(legA, { x: legA.velocity.x, y: postUpCap - 0.3 });
       }
-      if (legB && legB.velocity.y < -1.8) {
-        Body.setVelocity(legB, { x: legB.velocity.x, y: -1.8 });
+      if (legB && legB.velocity.y < postUpCap - 0.3) {
+        Body.setVelocity(legB, { x: legB.velocity.x, y: postUpCap - 0.3 });
       }
     }
 
@@ -1872,17 +1885,8 @@
     }
     if (speechBubble.timer > 0) speechBubble.timer -= dtSec;
 
-    // Update Rival AI Dragon: randomly swaps across ALL 4 modes (wheel/spring/legs/chaos) for thrilling win/lose races!
+    // Update Rival AI Dragon: keeps its ONE randomly chosen starting mode for the ENTIRE race (fair 1v1, NO mid-race swaps!)
     if (raceStarted && !raceFinished) {
-      rivalState.swapTimer -= effDt;
-      if (rivalState.swapTimer <= 0) {
-        const others = RIVAL_CONFIG.modes.filter((m) => m !== rivalState.mode);
-        rivalState.mode = others[Math.floor(Math.random() * others.length)];
-        rivalState.swapTimer = RIVAL_CONFIG.swapMinSec + Math.random() * (RIVAL_CONFIG.swapMaxSec - RIVAL_CONFIG.swapMinSec);
-        rivalState.swapCount += 1;
-        spawnParticles(rivalState.x, rivalState.y + 10, (MODE_CONFIG[rivalState.mode] || MODE_CONFIG.chaos).color, 10);
-      }
-
       const modeMult = RIVAL_CONFIG.modeSpeedMult[rivalState.mode] || 1.0;
       let obstacleMult = 1.0;
       // Rival reacts authentically to obstacles based on its current random mode!
@@ -1908,14 +1912,14 @@
       rivalState.phase += effDt;
       rivalState.angle += (rivalState.mode === "wheel" ? 7.8 : rivalState.mode === "chaos" ? 5.2 : 4.2) * effDt;
 
-      // Mode-distinct vertical bounce/gait for Rival!
+      // Mode-distinct motion for Rival (ONLY spring bounces, matching player rules!)
       let hopY = 0;
       if (rivalState.mode === "spring") {
         hopY = Math.abs(Math.sin(rivalState.phase * 4.8)) * 42;
       } else if (rivalState.mode === "legs") {
-        hopY = Math.abs(Math.sin(rivalState.phase * 9.5)) * 11;
+        hopY = Math.abs(Math.sin(rivalState.phase * 8.5)) * 4;
       } else if (rivalState.mode === "chaos") {
-        hopY = Math.abs(Math.sin(rivalState.phase * 7.2)) * 16;
+        hopY = Math.abs(Math.sin(rivalState.phase * 6.0)) * 3;
       }
       rivalState.y = sampleTerrainY(rivalState.x) - 44 - hopY;
     }
@@ -2321,7 +2325,7 @@
       if (rivalState.mode === "wheel") {
         drawLegPolyline(rctx, PRESETS.wheel, rivalState.angle, rModeCfg.color, "#334155", 9);
       } else if (rivalState.mode === "spring") {
-        drawLegPolyline(rctx, PRESETS.zigzag, Math.sin(rivalState.phase * 6) * 0.14, rModeCfg.color, "#334155", 9);
+        drawLegPolyline(rctx, PRESETS.zigzag, 0, rModeCfg.color, "#334155", 9);
       } else if (rivalState.mode === "legs") {
         const swing = Math.sin(rivalState.phase * 9.5) * 0.6;
         drawLegPolyline(rctx, [{ x: -16, y: 0 }, { x: -24, y: 36 }], swing, CHARS[rivalCharId].color, "#334155", 9);
