@@ -1589,20 +1589,99 @@
     return out;
   }
 
+  // ===== V28 FIRST-20-SECOND PURE HAND-DRAW MODE (ALL 4 DRAGON BROTHERS!) =====
+  const HAND_DRAW_ONLY_SEC = 20.0;
+  let presetButtonsUnlocked = false;
+  let lastLockCountdownText = "";
+
+  function jitterStroke(pts, amp = 2.6) {
+    return pts.map((p) => ({
+      x: Math.round((p.x + (Math.random() - 0.5) * amp * 2) * 10) / 10,
+      y: Math.round((p.y + (Math.random() - 0.5) * amp * 2) * 10) / 10,
+    }));
+  }
+
+  // 10 authentic quirky kid hand-drawn scribble leg shapes for the 3 rivals during the first 20s!
+  const RIVAL_HAND_DOODLES = [
+    { id: "doodle-boot",     mode: "legs",  twin: true,  color: "#f97316", strokes: [[{ x: 0, y: 0 }, { x: -4, y: 12 }, { x: 4, y: 24 }, { x: 18, y: 28 }, { x: 24, y: 22 }]] },
+    { id: "doodle-crab",     mode: "legs",  twin: false, color: "#ec4899", strokes: [[{ x: -24, y: -12 }, { x: -4, y: 2 }, { x: 22, y: -16 }], [{ x: -22, y: 18 }, { x: 2, y: -2 }, { x: 24, y: 16 }]] },
+    { id: "doodle-potato",   mode: "wheel", twin: false, color: "#06b6d4", strokes: [[{ x: -18, y: -14 }, { x: 4, y: -22 }, { x: 22, y: -8 }, { x: 19, y: 14 }, { x: -4, y: 21 }, { x: -23, y: 8 }, { x: -18, y: -14 }]] },
+    { id: "doodle-zleg",     mode: "legs",  twin: true,  color: "#8b5cf6", strokes: [[{ x: 0, y: 0 }, { x: 12, y: 9 }, { x: -6, y: 20 }, { x: 16, y: 30 }]] },
+    { id: "doodle-wobbly3",  mode: "chaos", twin: false, color: "#f59e0b", strokes: [[{ x: -2, y: -24 }, { x: 24, y: 14 }, { x: -22, y: 19 }, { x: -2, y: -24 }]] },
+    { id: "doodle-sworm",    mode: "legs",  twin: true,  color: "#10b981", strokes: [[{ x: 0, y: 0 }, { x: -10, y: 10 }, { x: 10, y: 20 }, { x: -4, y: 31 }]] },
+    { id: "doodle-cloud",    mode: "wheel", twin: false, color: "#3b82f6", strokes: [[{ x: -20, y: 0 }, { x: -14, y: -18 }, { x: 2, y: -14 }, { x: 16, y: -20 }, { x: 22, y: 2 }, { x: 10, y: 20 }, { x: -12, y: 18 }, { x: -20, y: 0 }]] },
+    { id: "doodle-fork",     mode: "legs",  twin: false, color: "#14b8a6", strokes: [[{ x: 0, y: -22 }, { x: 2, y: 24 }], [{ x: -22, y: -6 }, { x: 22, y: 8 }], [{ x: -18, y: 16 }, { x: 16, y: -16 }]] },
+    { id: "doodle-spiral",   mode: "chaos", twin: false, color: "#ef4444", strokes: [[{ x: 0, y: 0 }, { x: 12, y: -6 }, { x: 14, y: 12 }, { x: -12, y: 16 }, { x: -20, y: -10 }, { x: 4, y: -22 }, { x: 24, y: -6 }]] },
+    { id: "doodle-crookedL", mode: "legs",  twin: true,  color: "#eab308", strokes: [[{ x: 0, y: 0 }, { x: 6, y: 15 }, { x: -2, y: 29 }, { x: 16, y: 26 }]] },
+  ];
+
+  function pickRivalDoodle(excludeId) {
+    const pool = RIVAL_HAND_DOODLES.filter((d) => d.id !== excludeId);
+    const tpl = pool[Math.floor(Math.random() * pool.length)] || RIVAL_HAND_DOODLES[0];
+    return {
+      id: tpl.id,
+      mode: tpl.mode,
+      twin: tpl.twin,
+      color: tpl.color,
+      strokes: tpl.strokes.map((s) => jitterStroke(s, 2.2)),
+    };
+  }
+
+  function isHandDrawOnlyPhase() {
+    return !raceStarted || elapsedSec < HAND_DRAW_ONLY_SEC;
+  }
+
+  function updatePresetLockUI() {
+    const locked = isHandDrawOnlyPhase();
+    const remain = raceStarted ? Math.max(0, Math.ceil(HAND_DRAW_ONLY_SEC - elapsedSec)) : Math.ceil(HAND_DRAW_ONLY_SEC);
+    document.querySelectorAll(".preset-btn").forEach((b) => {
+      b.disabled = locked;
+      b.classList.toggle("is-draw-locked", locked);
+    });
+    const lbl = document.getElementById("preset-lbl");
+    if (lbl) {
+      let nextTxt = "";
+      if (!raceStarted) {
+        nextTxt = lang === "vi"
+          ? "✏️ 20s đầu CHỈ VẼ TAY! Hãy tự vẽ chân!"
+          : lang === "ko"
+            ? "✏️ 처음 20초는 손그림 전용! 직접 그려서 출발!"
+            : "✏️ 처음 20초 손그림 전용! · 20s đầu chỉ vẽ tay!";
+      } else if (locked) {
+        nextTxt = lang === "vi"
+          ? `🔒 Chỉ vẽ tay! Mở 6 nút sau ${remain}s`
+          : lang === "ko"
+            ? `🔒 손그림 타임! ${remain}초 뒤 원터치 변신 오픈!`
+            : `🔒 손그림 타임 (${remain}s) · Mở nút sau ${remain}s`;
+      } else {
+        nextTxt = lang === "vi"
+          ? "🔓 Đã mở 6 hình nhanh! Bấm đổi ngay!"
+          : lang === "ko"
+            ? "🔓 원터치 변신 6종 오픈! 눌러서 변신!"
+            : "🔓 원터치 변신 오픈! · Bấm đổi hình!";
+      }
+      if (nextTxt !== lastLockCountdownText) {
+        lastLockCountdownText = nextTxt;
+        lbl.textContent = nextTxt;
+        lbl.classList.toggle("is-hand-lock", locked);
+      }
+    }
+    // Fire ONE-TIME unlock celebration right at 20.0s!
+    if (raceStarted && !raceFinished && !locked && !presetButtonsUnlocked) {
+      presetButtonsUnlocked = true;
+      sfxSwap();
+      if (chassis) spawnParticles(chassis.position.x, chassis.position.y - 16, "#f59e0b", 22);
+      showSpeech(
+        lang === "vi" ? "🔓 MỞ KHÓA 6 HÌNH BIẾN HÌNH!!" : lang === "ko" ? "🔓 원터치 변신 6종 오픈!!" : "🔓 원터치 변신 오픈!! · MỞ 6 HÌNH!!",
+        2.2
+      );
+    }
+  }
+
   function buildThreeRivals(pId) {
     const others = CHAR_IDS.filter((c) => c !== pId);
-    // Guarantee ALL 3 rivals start with 3 STRICTLY DISTINCT random 3D shapes (NEVER 3 identical circles!)
-    const startPools = shuffleArray([
-      { mode: "wheel", shapeKind: "wheel" },
-      { mode: "legs",  shapeKind: "spider" },
-      { mode: "legs",  shapeKind: "hook" },
-      { mode: "legs",  shapeKind: "longleg" },
-      { mode: "chaos", shapeKind: "triangle" },
-      { mode: "chaos", shapeKind: "square" },
-      { mode: "chaos", shapeKind: "star" },
-      { mode: "spring", shapeKind: "spring" },
-    ]);
-    const pickedStarts = startPools.slice(0, others.length);
+    // V28: All 3 rivals START on 3 strictly distinct authentic HAND-DRAWN DOODLES during the first 20s!
+    const pickedDoodles = shuffleArray(RIVAL_HAND_DOODLES).slice(0, others.length);
     const chaosVariants = [
       // Triangle △
       [{ x: 0, y: -36 }, { x: -34, y: 28 }, { x: 34, y: 28 }, { x: 0, y: -36 }],
@@ -1618,6 +1697,7 @@
     return others.map((charId, idx) => {
       const useGhost = idx === 0 && activeGhost && activeGhost.strokes && activeGhost.strokes.length > 0;
       const gCharId = useGhost && CHARS[activeGhost.ch] ? activeGhost.ch : charId;
+      const dTpl = pickedDoodles[idx] || RIVAL_HAND_DOODLES[idx % RIVAL_HAND_DOODLES.length];
       const tierTable = [
         { tier: "ace",  pace: 1.09, reactSec: 0.60 }, // 🏆 Ace Challenger: adapts fast & WILL beat you if you stay on wrong shape!
         { tier: "pro",  pace: 1.01, reactSec: 1.25 }, // 🥈 Pro Challenger: tight 2nd/3rd battle
@@ -1634,8 +1714,12 @@
         yLaneOffset: -6 - idx * 7,
         alpha: useGhost ? 0.96 : 0.88 - idx * 0.06,
         angle: 0,
-        mode: useGhost ? (activeGhost.m || "chaos") : pickedStarts[idx].mode,
-        shapeKind: useGhost ? (activeGhost.m || "chaos") : pickedStarts[idx].shapeKind,
+        mode: useGhost ? (activeGhost.m || "chaos") : dTpl.mode,
+        shapeKind: useGhost ? (activeGhost.m || "chaos") : "doodle",
+        doodleId: dTpl.id,
+        doodleStrokes: dTpl.strokes.map((s) => jitterStroke(s, 2.2)),
+        doodleColor: dTpl.color,
+        doodleTwin: dTpl.twin,
         chaosPts: chaosVariants[idx % chaosVariants.length],
         aiTier: tierInfo.tier,
         aiReactSec: tierInfo.reactSec,
@@ -1998,12 +2082,15 @@
     document.getElementById("pad-watermark").textContent = tr("padWater");
     if (clearLbl) clearLbl.textContent = tr("clearLbl");
     updatePadActionButtons();
-    document.getElementById("preset-lbl").textContent = tr("presetLbl");
     document.getElementById("p-wheel").textContent = tr("pWheel");
     document.getElementById("p-hook").textContent = tr("pHook");
     const pSpiderEl = document.getElementById("p-spider");
     if (pSpiderEl) pSpiderEl.textContent = tr("pSpider");
     document.getElementById("p-zig").textContent = tr("pZig");
+    const pStarEl = document.getElementById("p-star");
+    if (pStarEl) pStarEl.textContent = lang === "vi" ? "Sao gai" : "톱니별";
+    const pSquareEl = document.getElementById("p-square");
+    if (pSquareEl) pSquareEl.textContent = lang === "vi" ? "Vuông" : "네모";
     document.getElementById("char-lbl").textContent = tr("charLbl");
     document.getElementById("restart-lbl").textContent = tr("restartLbl");
     if (redrawLbl) redrawLbl.textContent = lang === "vi" ? "Lại" : "처음";
@@ -2021,6 +2108,8 @@
     const best = getBest(courseIdx);
     bestVal.textContent = best !== null ? `${best.toFixed(1)}s` : "--";
     if (rivals.length) updateStandingsBar();
+    lastLockCountdownText = "";
+    updatePresetLockUI();
   }
 
   function openMidRaceSwap() {
@@ -2966,6 +3055,9 @@
     winFireworkCount = 0;
     winConfetti = [];
     elapsedSec = 0;
+    presetButtonsUnlocked = false;
+    lastLockCountdownText = "";
+    updatePresetLockUI();
     starsCollected = 0;
     swapCount = 0;
     legContactFrames = 0;
@@ -3959,8 +4051,10 @@
       }
     }
 
-    // Update ALL 3 Rival Dragon Brothers (each keeps its 1 distinct leg mode for the ENTIRE race!)
+    // Update ALL 3 Rival Dragon Brothers (First 20s: 100% hand-drawn doodles; after 20s: unlock all 6 smart 3D shapes!)
+    updatePresetLockUI();
     if (raceStarted && !raceFinished) {
+      const inHandDrawPhase = elapsedSec < HAND_DRAW_ONLY_SEC;
       let leadRival = rivals[0];
       for (const r of rivals) {
         if (r.stunSec > 0) r.stunSec = Math.max(0, r.stunSec - effDt);
@@ -4002,12 +4096,22 @@
               else if (z.type === "stairs") { idealMode = "legs"; idealShapeHint = "hook"; }
             }
           }
-          const needsSwap = (r.mode !== idealMode) || (idealShapeHint && r.shapeKind !== idealShapeHint && r.aiTier === "ace");
+          const needsSwap = inHandDrawPhase
+            ? (r.mode !== idealMode)
+            : ((r.mode !== idealMode) || (r.shapeKind === "doodle") || (idealShapeHint && r.shapeKind !== idealShapeHint && r.aiTier === "ace"));
           if (needsSwap) {
             r.aiAdaptTimer = (r.aiAdaptTimer || 0) - effDt;
             if (r.aiAdaptTimer <= 0) {
               r.mode = idealMode;
-              if (idealShapeHint) {
+              if (inHandDrawPhase) {
+                // ✏️ First 20s: Rivals ALSO redraw authentic quirky hand-drawn doodles only!
+                const nextD = pickRivalDoodle(r.doodleId);
+                r.shapeKind = "doodle";
+                r.doodleId = nextD.id;
+                r.doodleStrokes = nextD.strokes;
+                r.doodleColor = nextD.color;
+                r.doodleTwin = nextD.twin;
+              } else if (idealShapeHint) {
                 r.shapeKind = idealShapeHint;
               } else if (idealMode === "legs") {
                 const legChoices = ["spider", "hook", "longleg", "star"];
@@ -4026,7 +4130,7 @@
               }
               r.swapCount = (r.swapCount || 0) + 1;
               r.aiAdaptTimer = r.aiReactSec || 1.2;
-              spawnParticles(r.x, r.y + 8, (MODE_CONFIG[r.mode] || MODE_CONFIG.wheel).color, 8);
+              spawnParticles(r.x, r.y + 8, (r.shapeKind === "doodle" && r.doodleColor) ? r.doodleColor : (MODE_CONFIG[r.mode] || MODE_CONFIG.wheel).color, 8);
             }
           } else {
             r.aiAdaptTimer = r.aiReactSec || 1.0;
@@ -6683,7 +6787,7 @@
   }
   if (telegraphBannerEl) {
     telegraphBannerEl.addEventListener("click", () => {
-      if (!raceStarted || raceFinished) return;
+      if (!raceStarted || raceFinished || isHandDrawOnlyPhase()) return;
       if (activeTelegraph && activeTelegraph.preset && PRESETS[activeTelegraph.preset]) {
         const key = activeTelegraph.preset;
         attachStrokes(getPresetStrokes(key), true, PRESET_MODE_MAP[key] || null, PRESET_SHAPE_MAP[key] || null);
@@ -6703,7 +6807,7 @@
   // ===== UI BUTTON WIRING =====
   document.querySelectorAll(".preset-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      if (raceFinished) return;
+      if (raceFinished || isHandDrawOnlyPhase()) return;
       const key = btn.dataset.preset;
       if (PRESETS[key]) {
         document.querySelectorAll(".preset-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.preset === key));
@@ -6852,7 +6956,9 @@
         rivalMode: rivalState ? rivalState.mode : "wheel",
         rivalSwapCount: rivals.reduce((acc, r) => acc + (r.swapCount || 0), 0),
         playerRank,
-        rivals: rivals.map((r) => ({ id: r.id, mode: r.mode, shapeKind: r.shapeKind || r.mode, x: Math.round(r.x), swapCount: r.swapCount })),
+        rivals: rivals.map((r) => ({ id: r.id, mode: r.mode, shapeKind: r.shapeKind || r.mode, doodleId: r.doodleId || null, x: Math.round(r.x), swapCount: r.swapCount })),
+        handDrawOnlyActive: isHandDrawOnlyPhase(),
+        handDrawRemainSec: raceStarted ? Math.max(0, +(HAND_DRAW_ONLY_SEC - elapsedSec).toFixed(1)) : HAND_DRAW_ONLY_SEC,
         standings: getStandings().map((s) => ({ rank: s.rank, id: s.id, isMe: s.isMe, mode: s.mode, x: Math.round(s.x) })),
         finishX: COURSES[courseIdx].finishX,
         starsCollected,

@@ -1092,17 +1092,21 @@
 
   function syncRivalLegMesh(rn, r, presets, modeConfig) {
     const sk = r.shapeKind || (r.mode === "legs" ? "hook" : r.mode === "chaos" ? "triangle" : r.mode);
-    const sig = `${r.id}|${r.mode}|${sk}|${r.isGhost ? 1 : 0}`;
+    const sig = `${r.id}|${r.mode}|${sk}|${r.doodleId || ""}|${r.isGhost ? 1 : 0}`;
     if (sig === rn.legSig) return;
     rn.legSig = sig;
 
     clearGroup(rn.legGrp);
     clearGroup(rn.legBGrp);
 
-    const col = RIVAL_SHAPE_COLORS[sk] || (modeConfig[r.mode] && modeConfig[r.mode].color) || "#0ea5e9";
+    const col = (sk === "doodle" && r.doodleColor)
+      ? r.doodleColor
+      : (RIVAL_SHAPE_COLORS[sk] || (modeConfig[r.mode] && modeConfig[r.mode].color) || "#0ea5e9");
     let strokes = null;
     if (r.isGhost && r.customStrokes && r.customStrokes.length) {
       strokes = r.customStrokes;
+    } else if (sk === "doodle" && r.doodleStrokes && r.doodleStrokes.length) {
+      strokes = r.doodleStrokes;
     } else if (sk === "spider" && presets && presets.spider) {
       strokes = presets.spider.map((s) => s.map((p) => ({ x: p.x * 0.62, y: p.y * 0.62 })));
     } else if (sk === "spring" && presets && presets.zigzag) {
@@ -1117,7 +1121,7 @@
       strokes = RIVAL_SHAPE_STROKES.triangle;
     }
 
-    const isTwin180 = (sk === "longleg" || sk === "hook");
+    const isTwin180 = (sk === "longleg" || sk === "hook" || (sk === "doodle" && r.doodleTwin));
     const mFront = build3DStrokeMesh(strokes, col, "#1e1b4b", 0.36);
     if (sk === "spring") {
       mFront.position.set(0, 0, 0);

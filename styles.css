@@ -417,9 +417,44 @@ html, body {
 .arcade-shell.is-racing .pad-header,
 .arcade-shell.is-racing .pad-actions,
 .arcade-shell.is-racing .char-dock-block,
-.arcade-shell.is-racing .restart-dock-btn,
-.arcade-shell.is-racing .dock-label {
+.arcade-shell.is-racing .restart-dock-btn {
   display: none !important;
+}
+
+.arcade-shell.is-racing #preset-lbl {
+  display: block !important;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 10px;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #dcfce7, #fef9c3);
+  color: #166534;
+  border: 1.5px solid #86efac;
+}
+
+.arcade-shell.is-racing #preset-lbl.is-hand-lock,
+.dock-label.is-hand-lock {
+  background: linear-gradient(90deg, #fff7ed, #fce7f3);
+  color: #be185d;
+  border: 1.5px solid #f472b6;
+  border-radius: 10px;
+  padding: 4px 8px;
+  text-align: center;
+  font-weight: 900;
+}
+
+.preset-btn.is-draw-locked {
+  opacity: 0.42 !important;
+  filter: grayscale(0.55);
+  background: #f1f5f9 !important;
+  border-style: dashed !important;
+  border-color: #cbd5e1 !important;
+  color: #64748b !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+  transform: none !important;
 }
 
 .arcade-shell.is-racing .draw-pad-box {
