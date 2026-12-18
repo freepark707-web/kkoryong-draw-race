@@ -54,6 +54,12 @@
       <!-- Main Physics Race Canvas -->
       <section class="stage-wrap">
         <canvas id="race-canvas" width="540" height="360"></canvas>
+        <div id="tension-vignette" class="tension-vignette" aria-hidden="true" hidden></div>
+        <div id="rank-hud" class="rank-hud" hidden>
+          <span id="rank-badge" class="rank-badge">🥇 1등</span>
+          <span id="rank-gap" class="rank-gap">0m</span>
+        </div>
+        <div id="spurt-badge" class="spurt-badge" hidden>🔥 막판 스퍼트!! · NƯỚC RÚT!!</div>
         <div id="slowmo-badge" class="slowmo-badge" hidden>⏱️ 다리 변신 중! · Đang vẽ chân...</div>
         <div id="mode-banner" class="mode-banner" aria-live="polite" hidden></div>
         <div id="hint-banner" class="hint-banner">👇 아래 네모에 다리를 쓱 그려보세요! · Vẽ chân ở ô bên dưới!</div>
@@ -99,9 +105,17 @@
             <canvas id="draw-canvas" width="320" height="170"></canvas>
             <span class="pad-watermark" id="pad-watermark">여러 선 그리기 가능!</span>
           </div>
-          <div class="pad-actions">
+          <div class="pad-actions" id="pad-actions-draw">
             <button type="button" id="btn-clear-pad" class="pad-clear-btn">🗑️ <span id="clear-lbl">지우기 · Xóa</span></button>
             <button type="button" id="btn-go-pad" class="pad-go-btn" disabled>🚀 <span id="go-lbl">출발! · Chạy!</span></button>
+          </div>
+          <div class="turbo-dock" id="turbo-dock" hidden>
+            <div class="turbo-bar-track">
+              <div class="turbo-bar-fill" id="turbo-bar-fill"></div>
+            </div>
+            <button type="button" id="btn-turbo" class="turbo-btn">
+              <span id="turbo-btn-lbl">⚡ 응원 탭! 힘내라! · Cổ vũ!</span>
+            </button>
           </div>
         </div>
 

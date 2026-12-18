@@ -236,6 +236,26 @@
   function sfxLose() {
     [440, 392, 330, 293.66].forEach((f, i) => tone(f, 0.2, "sine", 0.11, i * 0.1));
   }
+  function sfxCheerTap(pct = 50) {
+    const f = 360 + pct * 4.2;
+    tone(f, 0.08, "triangle", 0.09, 0, f * 1.18);
+  }
+  function sfxTurboLaunch() {
+    tone(320, 0.34, "sawtooth", 0.09, 0, 1180);
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.18, "triangle", 0.11, i * 0.045));
+  }
+  function sfxOvertaken() {
+    tone(520, 0.11, "square", 0.06, 0, 390);
+    tone(390, 0.14, "square", 0.06, 0.12, 310);
+  }
+  function sfxOvertake() {
+    tone(587.33, 0.11, "triangle", 0.12, 0, 880);
+    tone(880, 0.16, "sine", 0.11, 0.09, 1174.66);
+  }
+  function sfxHeartbeat() {
+    tone(92, 0.09, "sine", 0.11, 0, 58);
+    tone(84, 0.11, "sine", 0.09, 0.14, 52);
+  }
 
   function speakVoice(key) {
     if (!soundOn) return;
@@ -713,6 +733,11 @@
   const slowmoBadge = document.getElementById("slowmo-badge");
   const modeBanner = document.getElementById("mode-banner");
   const hintBanner = document.getElementById("hint-banner");
+  const tensionVignette = document.getElementById("tension-vignette");
+  const rankHud = document.getElementById("rank-hud");
+  const rankBadge = document.getElementById("rank-badge");
+  const rankGap = document.getElementById("rank-gap");
+  const spurtBadge = document.getElementById("spurt-badge");
   const finishOverlay = document.getElementById("finish-overlay");
   const progressFill = document.getElementById("progress-fill");
   const minimapPlayer = document.getElementById("minimap-player");
@@ -721,6 +746,11 @@
   const starsVal = document.getElementById("stars-val");
   const bestVal = document.getElementById("best-val");
   const soundBtn = document.getElementById("sound-btn");
+  const padActionsDraw = document.getElementById("pad-actions-draw");
+  const turboDock = document.getElementById("turbo-dock");
+  const turboBarFill = document.getElementById("turbo-bar-fill");
+  const btnTurbo = document.getElementById("btn-turbo");
+  const turboBtnLbl = document.getElementById("turbo-btn-lbl");
   const btnClearPad = document.getElementById("btn-clear-pad");
   const btnGoPad = document.getElementById("btn-go-pad");
   const clearLbl = document.getElementById("clear-lbl");
@@ -789,6 +819,15 @@
   let stuckTimer = 0;
   let lastProgressX = 110;
   let launchGraceTimer = 0;
+  let wheelRoundnessMult = 1.0;
+  let turboCharge = 0;        // 0..100 (fills 2x faster when trailing!)
+  let turboActiveSec = 0;     // Active rainbow boost remaining seconds
+  let turboCount = 0;
+  let lastCheerMs = 0;
+  let wasBehind = false;
+  let isBehind = false;
+  let finalSpurtActive = false;
+  let heartbeatTimer = 0;
   let speechBubble = { text: "", timer: 0 };
 
   let courseItems = { stars: [], trampolines: [], boosters: [], ceilings: [], zones: [] };
@@ -867,6 +906,38 @@
     bestVal.textContent = best !== null ? `${best.toFixed(1)}s` : "--";
   }
 
+  function updateTurboUI() {
+    if (!turboDock || !turboBarFill || !btnTurbo || !turboBtnLbl) return;
+    const racing = raceStarted && !raceFinished;
+    if (padActionsDraw) padActionsDraw.hidden = racing;
+    turboDock.hidden = !racing;
+    if (!racing) return;
+
+    const pct = Math.max(0, Math.min(100, Math.round(turboCharge)));
+    turboBarFill.style.width = turboActiveSec > 0 ? "100%" : `${pct}%`;
+    const ready = pct >= 100 && turboActiveSec <= 0;
+    btnTurbo.classList.toggle("is-ready", ready);
+    btnTurbo.classList.toggle("is-active", turboActiveSec > 0);
+
+    if (turboActiveSec > 0) {
+      turboBtnLbl.textContent = lang === "vi" ? "🔥 ĐANG TĂNG TỐC!!" : lang === "ko" ? "🔥 무지개 터보 질주!!" : "🔥 터보 질주!! · TĂNG TỐC!!";
+    } else if (ready) {
+      turboBtnLbl.textContent = lang === "vi" ? "⚡ BẤM NGAY! TĂNG TỐC 100%!" : lang === "ko" ? "⚡ 지금 눌러! 역전 터보 발사!!" : "⚡ 터보 발사!! · BẤM TĂNG TỐC!!";
+    } else if (isBehind) {
+      turboBtnLbl.textContent = lang === "vi"
+        ? `😱 Đuổi kịp nào! Chạm cổ vũ (${pct}%)`
+        : lang === "ko"
+          ? `😱 역전 추격! 연타해서 응원 (${pct}%)`
+          : `😱 역전 응원 탭! (${pct}%) · Cổ vũ!`;
+    } else {
+      turboBtnLbl.textContent = lang === "vi"
+        ? `⚡ Chạm cổ vũ nạp tốc (${pct}%)`
+        : lang === "ko"
+          ? `⚡ 응원 탭으로 터보 충전 (${pct}%)`
+          : `⚡ 응원 탭! (${pct}%) · Nạp tốc!`;
+    }
+  }
+
   function updatePadActionButtons() {
     const padCol = document.querySelector(".pad-column");
     const padTitleEl = document.getElementById("pad-title");
@@ -880,6 +951,7 @@
     document.querySelectorAll(".preset-btn").forEach((b) => {
       b.disabled = locked;
     });
+    updateTurboUI();
 
     if (!btnGoPad || !goLbl) return;
     if (locked) {
@@ -1272,7 +1344,7 @@
 
     const compound = Body.create({
       parts,
-      density: modeCfg.id === "chaos" ? 0.0032 : 0.0014,
+      density: (modeCfg.id === "chaos" || modeCfg.id === "wheel") ? 0.0032 : 0.0014,
       friction: modeCfg.friction,
       frictionAir: 0.012,
       restitution: modeCfg.restitution,
@@ -1359,9 +1431,10 @@
 
     legBSplitMode = false;
     if (currentMode === "wheel") {
-      const wr = Math.max(30, Math.min(LEG_ZONE_CONFIG.wheelRadiusMax, currentLegRadius));
-      currentLegRadius = wr;
-      const built = createWheelBody(hubX, hubY, wr, modeCfg, currentHubOffsetY);
+      // TRUE DRAWN-SHAPE WHEEL: Rolls physically on the user's ACTUAL drawn curve (bumpy oval wobbles, smooth circle flies!)
+      const cv = (lastFeatures && typeof lastFeatures.radialCV === "number") ? lastFeatures.radialCV : 0.02;
+      wheelRoundnessMult = Math.max(0.84, Math.min(1.04, 1.04 - cv * 0.85));
+      const built = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
       legA = built.body;
       pinA = built.pin;
       legB = null;
@@ -1551,6 +1624,15 @@
     stuckTimer = 0;
     lastProgressX = 110;
     launchGraceTimer = 0;
+    wheelRoundnessMult = 1.0;
+    turboCharge = 0;
+    turboActiveSec = 0;
+    turboCount = 0;
+    lastCheerMs = 0;
+    wasBehind = false;
+    isBehind = false;
+    finalSpurtActive = false;
+    heartbeatTimer = 0;
     speechBubble = { text: "", timer: 0 };
     const startRivalMode = RIVAL_CONFIG.modes[Math.floor(Math.random() * RIVAL_CONFIG.modes.length)];
     rivalState = {
@@ -1570,6 +1652,9 @@
     finishOverlay.classList.remove("is-win", "is-lose");
     if (winStreakPill) winStreakPill.hidden = true;
     if (fxctx) fxctx.clearRect(0, 0, winFxCanvas.width, winFxCanvas.height);
+    if (tensionVignette) { tensionVignette.hidden = true; tensionVignette.classList.remove("is-spurt"); }
+    if (rankHud) { rankHud.hidden = true; rankHud.classList.remove("is-behind", "is-turbo"); }
+    if (spurtBadge) spurtBadge.hidden = true;
     slowmoBadge.hidden = true;
     if (modeBanner) modeBanner.hidden = true;
     hintBanner.hidden = false;
@@ -1610,6 +1695,45 @@
     Events.on(engine, "collisionActive", handleContactPairs);
   }
 
+  function triggerCheerOrTurbo(forceNoCooldown = false) {
+    if (!raceStarted || raceFinished || !chassis) return false;
+    const now = performance.now();
+    if (!forceNoCooldown && now - lastCheerMs < 130) return false;
+    lastCheerMs = now;
+
+    if (turboActiveSec > 0) return false;
+    if (turboCharge >= 100) {
+      // 🔥 LAUNCH COMEBACK RAINBOW TURBO!!
+      turboCharge = 0;
+      turboActiveSec = 1.65;
+      turboCount += 1;
+      shakeTime = 0.2;
+      sfxTurboLaunch();
+      spawnParticles(chassis.position.x - 12, chassis.position.y, "#f97316", 24);
+      speechBubble = {
+        text: lang === "vi" ? "🔥 TĂNG TỐC!! CỐ LÊN!!" : lang === "ko" ? "🔥 역전 터보 발사!!" : "🔥 터보 발사!! · TĂNG TỐC!!",
+        timer: 1.6,
+      };
+      updateTurboUI();
+      return true;
+    }
+
+    // Cheer tap charges turbo faster (BIG comeback bonus when trailing 2nd place!)
+    const gain = isBehind ? 20 : 12;
+    turboCharge = Math.min(100, turboCharge + gain);
+    sfxCheerTap(turboCharge);
+    spawnParticles(chassis.position.x, chassis.position.y - 18, isBehind ? "#ef4444" : "#fde047", 6);
+    if (turboCharge >= 100) {
+      // Auto-ignite immediately if player tapped right into 100% while trailing!
+      speechBubble = {
+        text: lang === "vi" ? "⚡ ĐẦY 100%! BẤM TĂNG TỐC!" : lang === "ko" ? "⚡ 100%! 한 번 더 눌러 발사!" : "⚡ 100%! 터보 준비!",
+        timer: 1.1,
+      };
+    }
+    updateTurboUI();
+    return true;
+  }
+
   // ===== FIXED-STEP PHYSICS UPDATE =====
   function stepSimulation(dtSec) {
     if (!engine || !chassis) return;
@@ -1628,22 +1752,53 @@
     if (legA && !raceFinished) {
       const mCfg = MODE_CONFIG[currentMode] || MODE_CONFIG.chaos;
       const effMs = effDt * 1000;
+      const turboMult = turboActiveSec > 0 ? 1.42 : 1.0;
+
+      // Update Comeback Turbo timer & passive charge (2x faster when losing!)
+      if (turboActiveSec > 0) {
+        turboActiveSec = Math.max(0, turboActiveSec - effDt);
+        if (Math.random() < 0.72) {
+          const fireColors = ["#fde047", "#f97316", "#ec4899", "#38bdf8", "#a855f7"];
+          particles.push({
+            x: chassis.position.x - 18 - Math.random() * 10,
+            y: chassis.position.y + (Math.random() - 0.5) * 26,
+            vx: -3.2 - Math.random() * 2.2,
+            vy: (Math.random() - 0.5) * 1.4,
+            life: 0.34,
+            maxLife: 0.34,
+            r: 4.5 + Math.random() * 3.5,
+            color: fireColors[Math.floor(Math.random() * fireColors.length)],
+          });
+        }
+      } else if (raceStarted) {
+        const passiveRate = (isBehind ? 21 : 10) + (finalSpurtActive ? 6 : 0);
+        turboCharge = Math.min(100, turboCharge + passiveRate * effDt);
+      }
 
       // Gentle upright stabilizer on chassis so Kkoryong stays expressive
       const uprightForce = -chassis.angle * 0.14 - chassis.angularVelocity * 0.28;
       Body.setAngularVelocity(chassis, chassis.angularVelocity + uprightForce);
 
       if (currentMode === "wheel") {
-        // ⭕ WHEEL MODE: Silky-smooth grounded circular rolling (ZERO bouncing!)
-        const targetW = mCfg.motorOmega * timeScale;
-        Body.setAngularVelocity(legA, legA.angularVelocity * 0.45 + targetW * 0.55);
+        // ⭕ TRUE DRAWN-SHAPE WHEEL: Rolls physically on user's EXACT drawn contour (smooth circle flies, lumpy oval wobbles!)
+        const effSpeed = mCfg.speed * wheelRoundnessMult * turboMult;
+        const targetW = mCfg.motorOmega * wheelRoundnessMult * turboMult * timeScale;
+        Body.setAngularVelocity(legA, targetW);
+        if (legA.angularVelocity < targetW * 0.55) {
+          Body.setAngle(legA, legA.angle + targetW * 0.4);
+        }
         if (legContactFrames > 0) {
           legContactFrames -= 1;
-          if (chassis.velocity.x < mCfg.speed) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * timeScale, y: 0 });
+          const actualW = Math.max(0, legA.angularVelocity);
+          const rollVx = Math.min(effSpeed, actualW * Math.max(24, currentLegRadius * 0.72));
+          if (chassis.velocity.x < rollVx) {
+            Body.setVelocity(chassis, {
+              x: chassis.velocity.x * 0.68 + rollVx * 0.32,
+              y: chassis.velocity.y,
+            });
           }
-          if (chassis.velocity.y < -0.5 && courseItems.trampolines.every((trp) => trp.cooldown <= 0) && courseItems.gaps.every((gp) => gp.cooldown <= 0)) {
-            Body.setVelocity(chassis, { x: chassis.velocity.x, y: chassis.velocity.y * 0.45 });
+          if (chassis.velocity.x < effSpeed) {
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * timeScale, y: 0 });
           }
         }
       } else if (currentMode === "spring") {
@@ -1658,14 +1813,14 @@
         }
         if (legContactFrames > 0) {
           legContactFrames -= 1;
-          if (chassis.velocity.x < mCfg.speed) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * timeScale, y: 0 });
+          if (chassis.velocity.x < mCfg.speed * turboMult) {
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * timeScale, y: 0 });
           }
           if (springTimerMs <= 0 && !isDrawing) {
-            springTimerMs = mCfg.jumpIntervalMs;
+            springTimerMs = mCfg.jumpIntervalMs * (turboActiveSec > 0 ? 0.8 : 1.0);
             springSquash = 0;
             springJumpCount += 1;
-            const fwd = Math.min(mCfg.speed, Math.max(chassis.velocity.x + 1.1, 2.4));
+            const fwd = Math.min(mCfg.speed * turboMult, Math.max(chassis.velocity.x + 1.2, 2.5 * turboMult));
             Body.setVelocity(chassis, { x: fwd, y: -mCfg.jumpImpulse });
             Body.setVelocity(legA, { x: fwd, y: -mCfg.jumpImpulse });
             sfxBounce();
@@ -1674,16 +1829,16 @@
         }
       } else if (currentMode === "legs") {
         // 🦵 LEGS MODE: Grounded alternating hip-pivot walking (ZERO bouncing!)
-        strideTimerMs -= effMs;
+        strideTimerMs -= effMs * (turboActiveSec > 0 ? 1.3 : 1.0);
         if (strideTimerMs <= 0) {
           strideTimerMs = mCfg.strideIntervalMs;
           stridePhase = -stridePhase;
           if (legContactFrames > 0 && !isDrawing) {
             legStepCount += 1;
-            const nextVx = Math.min(mCfg.speed, Math.max(chassis.velocity.x + 0.9, 2.2));
+            const nextVx = Math.min(mCfg.speed * turboMult, Math.max(chassis.velocity.x + 0.9, 2.2 * turboMult));
             const nextVy = launchGraceTimer > 0 ? chassis.velocity.y : Math.max(-2.6, Math.min(chassis.velocity.y, 2.0));
             Body.setVelocity(chassis, { x: nextVx, y: nextVy });
-            Body.applyForce(chassis, chassis.position, { x: mCfg.strideForce * timeScale, y: 0 });
+            Body.applyForce(chassis, chassis.position, { x: mCfg.strideForce * turboMult * timeScale, y: 0 });
             sfxStep();
             spawnParticles(chassis.position.x - 6, chassis.position.y + currentLegRadius * 0.7, mCfg.color, 4);
           }
@@ -1697,8 +1852,8 @@
         if (legB) Body.setAngularVelocity(legB, wB);
         if (legContactFrames > 0) {
           legContactFrames -= 1;
-          if (chassis.velocity.x < mCfg.speed) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * timeScale, y: 0 });
+          if (chassis.velocity.x < mCfg.speed * turboMult) {
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * timeScale, y: 0 });
           }
           if (chassis.velocity.y < -0.5 && launchGraceTimer <= 0) {
             Body.setVelocity(chassis, { x: chassis.velocity.x, y: chassis.velocity.y * 0.35 });
@@ -1706,8 +1861,8 @@
         }
       } else {
         // 💥 CHAOS MODE: True 1:1 corner-over-corner rolling (△ / □ / ☆ / ★ visibly tumble 360°+, NEVER slide!)
-        const targetW = mCfg.motorOmega * timeScale;
-        // Firm electric-motor angular velocity + gentle direct angular step so flat edges ALWAYS tip up onto corners!
+        const effSpeed = mCfg.speed * turboMult;
+        const targetW = mCfg.motorOmega * turboMult * timeScale;
         Body.setAngularVelocity(legA, targetW);
         if (legA.angularVelocity < targetW * 0.55) {
           Body.setAngle(legA, legA.angle + targetW * 0.45);
@@ -1715,17 +1870,16 @@
         if (legB) Body.setAngularVelocity(legB, targetW);
         if (legContactFrames > 0) {
           legContactFrames -= 1;
-          // Couple horizontal speed strictly to ACTUAL polygon rotation (v = ω_actual * R_eff) -> 0 sledding!
           const actualW = Math.max(0, legA.angularVelocity);
-          const rollVx = Math.min(mCfg.speed, actualW * Math.max(22, currentLegRadius * 0.62));
+          const rollVx = Math.min(effSpeed, actualW * Math.max(22, currentLegRadius * 0.62));
           if (chassis.velocity.x < rollVx) {
             Body.setVelocity(chassis, {
               x: chassis.velocity.x * 0.72 + rollVx * 0.28,
               y: chassis.velocity.y,
             });
           }
-          if (chassis.velocity.x < mCfg.speed) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * timeScale, y: 0 });
+          if (chassis.velocity.x < effSpeed) {
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * timeScale, y: 0 });
           }
         }
       }
@@ -1867,9 +2021,9 @@
       if (launchGraceTimer > 0) launchGraceTimer = Math.max(0, launchGraceTimer - effDt);
 
       // Smart climb-aware anti-bounce:
-      // - Wheel/Legs cruising on flats: 0 bouncing (-1.2); climbing when slowed: -4.5
-      // - Chaos polygons (△/□/☆): allow natural corner-lift (-3.0) so flat sides roll cleanly over corners instead of sledding!
-      const nonSpringUpCap = currentMode === "chaos"
+      // - Wheel/Chaos: allow gentle natural contour-wobble (-1.9/-2.0) so bumpy ovals & polygons roll cleanly!
+      // - Legs cruising on flats: 0 bouncing (-1.2); climbing when slowed: -4.2
+      const nonSpringUpCap = (currentMode === "chaos" || currentMode === "wheel")
         ? (chassis.velocity.x > 1.3 ? -2.0 : -4.2)
         : (chassis.velocity.x > 1.6 ? -1.2 : -4.5);
       const maxUpVel = currentMode === "spring" ? -(MODE_CONFIG.spring.jumpImpulse + 1.2) : nonSpringUpCap;
@@ -1892,9 +2046,9 @@
       Body.setAngularVelocity(legA, 0);
     }
 
-    // Post-step climb-aware anti-bounce for non-spring modes (allows chaos corner-lift & step climbing, zero air hops!)
+    // Post-step climb-aware anti-bounce for non-spring modes (allows lumpy oval & polygon roll + step climb, 0 air hops!)
     if (legA && currentMode !== "spring" && launchGraceTimer <= 0) {
-      const postUpCap = currentMode === "chaos"
+      const postUpCap = (currentMode === "chaos" || currentMode === "wheel")
         ? (chassis.velocity.x > 1.3 ? -2.0 : -4.2)
         : (chassis.velocity.x > 1.6 ? -1.2 : -4.5);
       if (chassis.velocity.y < postUpCap) {
@@ -2018,13 +2172,78 @@
     camX += (targetCamX - camX) * 0.14;
     camY += (targetCamY - camY) * 0.22;
 
-    // Update HUD progress bar & timer
+    // Update HUD progress bar, Live Rank/Gap Tension, Overtake Drama & Final Spurt!
     const pPct = Math.max(3, Math.min(97, (chassis.position.x / course.finishX) * 100));
     const rPct = Math.max(3, Math.min(97, (rivalState.x / course.finishX) * 100));
     progressFill.style.width = `${pPct}%`;
     minimapPlayer.style.left = `${pPct}%`;
     minimapRival.style.left = `${rPct}%`;
     timerVal.textContent = `${elapsedSec.toFixed(1)}s`;
+
+    if (raceStarted && !raceFinished) {
+      const gapPx = chassis.position.x - rivalState.x;
+      const gapMeters = Math.round(gapPx / 28);
+      isBehind = gapPx < -28;
+      finalSpurtActive = Math.max(chassis.position.x, rivalState.x) >= course.finishX * 0.78;
+
+      // Overtaken / Overtake lead-change drama!
+      if (elapsedSec > 1.2) {
+        if (isBehind && !wasBehind && gapPx < -45) {
+          wasBehind = true;
+          sfxOvertaken();
+          speechBubble = {
+            text: lang === "vi" ? "😱 Bị vượt rồi! Bấm cổ vũ!" : lang === "ko" ? "😱 추월당했다!! 응원 탭!" : "😱 추월당했다!! · Bị vượt rồi!!",
+            timer: 2.0,
+          };
+        } else if (!isBehind && wasBehind && gapPx > 35) {
+          wasBehind = false;
+          sfxOvertake();
+          spawnParticles(chassis.position.x, chassis.position.y - 22, "#fde047", 18);
+          speechBubble = {
+            text: lang === "vi" ? "🔥 Vượt lên rồi!! Giữ vững!" : lang === "ko" ? "🔥 역전 성공!! 끝까지 가자!" : "🔥 역전 성공!! · Vượt lên rồi!!",
+            timer: 2.0,
+          };
+        }
+      }
+
+      // Dramatic subtle heartbeat when trailing in the final 35%!
+      if (isBehind && Math.max(chassis.position.x, rivalState.x) >= course.finishX * 0.65) {
+        heartbeatTimer -= dtSec;
+        if (heartbeatTimer <= 0) {
+          heartbeatTimer = finalSpurtActive ? 0.58 : 0.85;
+          sfxHeartbeat();
+        }
+      } else {
+        heartbeatTimer = 0.2;
+      }
+
+      if (rankHud && rankBadge && rankGap) {
+        rankHud.hidden = false;
+        rankHud.classList.toggle("is-behind", isBehind && turboActiveSec <= 0);
+        rankHud.classList.toggle("is-turbo", turboActiveSec > 0);
+        if (turboActiveSec > 0) {
+          rankBadge.textContent = lang === "vi" ? "🔥 TĂNG TỐC!" : "🔥 터보!";
+        } else if (isBehind) {
+          rankBadge.textContent = lang === "vi" ? "😱 Hạng 2" : "😱 2등 추격!";
+        } else {
+          rankBadge.textContent = lang === "vi" ? "🥇 Hạng 1" : "🥇 1등!";
+        }
+        rankGap.textContent = gapMeters >= 0 ? `+${gapMeters}m` : `${gapMeters}m`;
+      }
+      if (tensionVignette) {
+        const showTension = (isBehind && gapPx < -40) || finalSpurtActive;
+        tensionVignette.hidden = !showTension;
+        tensionVignette.classList.toggle("is-spurt", finalSpurtActive);
+      }
+      if (spurtBadge) {
+        spurtBadge.hidden = !finalSpurtActive;
+      }
+      updateTurboUI();
+    } else if (raceFinished) {
+      if (tensionVignette) tensionVignette.hidden = true;
+      if (spurtBadge) spurtBadge.hidden = true;
+      if (rankHud) rankHud.hidden = true;
+    }
 
     // Update 1st-place fireworks & tumbling rainbow confetti shower!
     if (raceFinished) {
@@ -2681,18 +2900,13 @@
     }
     rctx.restore();
 
-    // Layer 3 (Front — natural Draw Climber bold spin around center axle!): Leg A / Wheel / Spring + Golden Axle Bolt
+    // Layer 3 (Front — natural Draw Climber bold spin around center axle!): Leg A / Drawn Wheel / Spring + Golden Axle Bolt
     if (legA && legAStrokes.length) {
       rctx.save();
       rctx.translate(hubX, hubY);
       if (currentMode === "wheel") {
-        const wr = Math.max(30, Math.min(LEG_ZONE_CONFIG.wheelRadiusMax, currentLegRadius));
-        rctx.strokeStyle = "rgba(14, 165, 233, 0.34)";
-        rctx.lineWidth = 5;
-        rctx.beginPath();
-        rctx.arc(0, 0, wr, 0, Math.PI * 2);
-        rctx.stroke();
-        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, modeColor, "#1e1b4b", 9);
+        // Render ONLY the player's actual drawn wheel shape (NO fake perfect-circle overlay!)
+        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, modeColor, "#1e1b4b", 10);
       } else if (currentMode === "spring") {
         rctx.scale(1 + springSquash * 0.65, 1 - springSquash * 0.65);
         for (const s of legAStrokes) drawLegPolyline(rctx, s, 0, modeColor, "#1e1b4b", 10);
@@ -2760,6 +2974,24 @@
     }
 
     rctx.restore();
+
+    // Anime comic speedlines during Comeback Rainbow Turbo!
+    if (raceStarted && !raceFinished && turboActiveSec > 0) {
+      rctx.save();
+      const t = performance.now() * 0.025;
+      rctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      rctx.lineWidth = 3;
+      rctx.lineCap = "round";
+      for (let i = 0; i < 9; i += 1) {
+        const ly = 26 + ((i * 41 + t * 18) % (H - 52));
+        const lx = W - ((t * 42 + i * 97) % (W + 140));
+        rctx.beginPath();
+        rctx.moveTo(lx, ly);
+        rctx.lineTo(lx + 68 + (i % 3) * 24, ly);
+        rctx.stroke();
+      }
+      rctx.restore();
+    }
 
     // Screen-space 1st-place celebration FX: Golden Flash + Huge Podium Banner + Fireworks/Confetti!
     if (raceFinished && playerWon) {
@@ -2930,6 +3162,16 @@
 
   if (btnClearPad) btnClearPad.addEventListener("click", clearPendingStrokes);
   if (btnGoPad) btnGoPad.addEventListener("click", applyPendingStrokes);
+  if (btnTurbo) btnTurbo.addEventListener("click", () => triggerCheerOrTurbo(false));
+  raceCanvas.addEventListener("pointerdown", () => {
+    if (raceStarted && !raceFinished) triggerCheerOrTurbo(false);
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && raceStarted && !raceFinished) {
+      e.preventDefault();
+      triggerCheerOrTurbo(false);
+    }
+  });
 
   // ===== UI BUTTON WIRING =====
   document.querySelectorAll(".preset-btn").forEach((btn) => {
@@ -3058,9 +3300,16 @@
         winFireworkCount,
         winConfettiCount: winConfetti.length,
         winStreak,
+        wheelRoundnessMult: Number(wheelRoundnessMult.toFixed(2)),
+        turboCharge: Math.round(turboCharge),
+        turboActiveSec: Number(turboActiveSec.toFixed(2)),
+        turboCount,
+        isBehind,
+        finalSpurtActive,
         lang,
       };
     },
+    triggerCheerOrTurbo: () => triggerCheerOrTurbo(true),
     drawPreset: (name) => {
       if (PRESETS[name]) attachStrokes([PRESETS[name]], true, PRESET_MODE_MAP[name] || null);
     },
