@@ -9,7 +9,7 @@
   "use strict";
 
   const S = 0.05; // 20px = 1.0 Three.js unit (crisp shadow precision & 0 Z-fighting)
-  const ROAD_W = 9.4; // Full 3D track width across Z (-4.7 .. +4.7)
+  const ROAD_W = 10.4; // Wide 3D track width across Z (-5.2 .. +5.2) so all 4 racers have spacious lanes!
   const DECK_H = 2.0; // Thick sculpted 3D elevated viaduct slab
 
   const BIOME_STYLES = {
@@ -315,6 +315,7 @@
 
     const tex = new THREE.CanvasTexture(mainC);
     if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    tex.needsUpdate = true;
     charTextures[charId] = tex;
     charOutlineTextures[charId] = tex;
     return { main: tex, outline: tex };
@@ -444,15 +445,16 @@
         charGeo,
         new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.12, side: THREE.DoubleSide })
       );
-      playerSprite.position.set(0, 1.42, 0.22);
+      playerSprite.position.set(0, 1.68, 0.30);
+      playerSprite.renderOrder = 10;
       playerGroup.add(playerSprite);
 
       // Cute glossy 3D Mini Kart Saddle connecting Kkoryong to the twin 3D axle!
       const saddle = new THREE.Mesh(
-        new THREE.BoxGeometry(1.65, 0.48, 1.55),
+        new THREE.BoxGeometry(1.65, 0.46, 1.55),
         new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.3, metalness: 0.2 })
       );
-      saddle.position.set(0, -0.05, 0);
+      saddle.position.set(0, 0.16, 0);
       saddle.castShadow = true;
       playerGroup.add(saddle);
 
@@ -1132,15 +1134,16 @@
     for (const rn of rivalNodes) dynamicGroup.remove(rn.grp);
     rivalNodes = [];
 
-    // All 3 rivals race in clean parallel 3D lanes BEHIND player Kkoryong (Z=+1.85) -> NEVER hide player!
-    const laneZs = [-3.1, -1.65, -0.2];
+    // All 3 rivals race in spacious parallel 3D lanes BEHIND player Kkoryong (Z=+2.15) -> 100% clear visibility!
+    const laneZs = [-3.55, -1.65, 0.20];
     rivals.forEach((r, idx) => {
       const grp = new THREE.Group();
       const sprite = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.85, 2.85),
+        new THREE.PlaneGeometry(2.90, 2.90),
         new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.12, side: THREE.DoubleSide })
       );
-      sprite.position.set(0, 1.48, 0.22);
+      sprite.position.set(0, 1.58, 0.26);
+      sprite.renderOrder = 6 + idx;
       grp.add(sprite);
 
       // Cute mini kart saddle + shiny gold axle + dynamic 3D sculpted legs/wheels (rebuilt per shapeKind!)
@@ -1148,7 +1151,7 @@
         new THREE.BoxGeometry(1.22, 0.34, 1.15),
         new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.35 })
       );
-      saddle.position.set(0, 0.08, 0);
+      saddle.position.set(0, 0.14, 0);
       grp.add(saddle);
 
       const axGeo = new THREE.CylinderGeometry(0.14, 0.14, 2.0, 8);
@@ -1195,14 +1198,15 @@
 
     // 1) Update Player 3D Position, Texture, Strain Blush, Legs, & Powerups!
     const px = wx(st.playerX);
-    const py = wy(st.playerY);
+    const py = wy(st.raceStarted ? st.playerY : (st.floorUnderPlayerY - 46));
     const hubOffY = -st.hubOffsetY * S - 0.18;
     const jumboScale = st.isJumbo ? 1.38 : 1.0;
 
-    playerGroup.position.set(px, py, 1.85);
+    playerGroup.position.set(px, py, 2.15);
     playerGroup.scale.set(jumboScale, jumboScale, jumboScale);
 
     const pTexObj = getCharTextures(st.playerCharId, st.charImages[st.playerCharId]);
+    playerSprite.visible = Boolean(pTexObj);
     if (pTexObj && playerSprite.material.map !== pTexObj.main) {
       playerSprite.material.map = pTexObj.main;
       playerSprite.material.needsUpdate = true;
@@ -1247,27 +1251,29 @@
     const shScale = Math.max(0.35, 1 - heightAboveFloor * 0.08);
     playerShadow.scale.set(shScale, shScale, 1);
 
-    // 2) Update 3D Rivals in their own parallel depth lanes!
+    // 2) Update 3D Rivals in their own parallel depth lanes (ALWAYS visible — both on Start Grid & during Race!)
     ensureRivals(st.rivals || [], st.charImages, st.presets, st.modeConfig);
     (st.rivals || []).forEach((r, idx) => {
       const rn = rivalNodes[idx];
       if (!rn) return;
-      rn.grp.visible = Boolean(st.raceStarted);
-      if (!st.raceStarted) return;
+      rn.grp.visible = true;
       const rTex = getCharTextures(r.id, st.charImages[r.id]);
+      rn.sprite.visible = Boolean(rTex);
       if (rTex && rn.sprite.material.map !== rTex.main) {
         rn.sprite.material.map = rTex.main;
         rn.sprite.material.needsUpdate = true;
       }
       const rx = wx(r.x);
-      const ry = wy(r.y);
+      const rFloorPx = st.sampleTerrainY(r.x);
+      const rTargetYPx = st.raceStarted ? r.y : (rFloorPx - 46);
+      const ry = wy(rTargetYPx);
       rn.grp.position.set(rx, ry, rn.laneZ);
       syncRivalLegMesh(rn, r, st.presets, st.modeConfig);
       rn.legGrp.rotation.z = r.mode === "spring" ? 0 : -r.angle;
       if (rn.isTwin180) {
         rn.legBGrp.rotation.z = -(r.angle + Math.PI);
       }
-      const rFloorY = wy(st.sampleTerrainY(r.x));
+      const rFloorY = wy(rFloorPx);
       rn.shadow.position.set(0, rFloorY - ry + 0.08, 0);
     });
 

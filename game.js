@@ -14,6 +14,7 @@
   const charImages = {};
   for (const id of CHAR_IDS) {
     const img = new Image();
+    img.crossOrigin = "anonymous";
     img.src = CHARS[id].src;
     charImages[id] = img;
   }
@@ -877,7 +878,7 @@
     if (course.segments && course.segments.length) {
       const startEnd = course.startFlatLength || 360;
       addSlope(world, cursorX, curY, startEnd, curY, "asphalt");
-      items.biomeGates.push({ x: 145, y: curY, theme: "start", color: "#0ea5e9", labelKo: "🏁 출발!", labelVi: "🏁 XUẤT PHÁT!" });
+      items.biomeGates.push({ x: 42, y: curY, theme: "start", color: "#0ea5e9", labelKo: "🏁 출발!", labelVi: "🏁 XUẤT PHÁT!" });
       cursorX = startEnd;
 
       course.segments.forEach((seg, idx) => {
@@ -1038,7 +1039,7 @@
       addSlope(world, cursorX, curY, Math.max(course.finishX + 360, cursorX + 360), curY, "asphalt");
     } else {
       const courseTheme = course.id === "donut" ? "donut" : course.id === "legend" ? "legend" : "asphalt";
-      items.biomeGates.push({ x: 145, y: curY, theme: "start", color: course.groundTop || "#ec4899", labelKo: "🏁 출발!", labelVi: "🏁 XUẤT PHÁT!" });
+      items.biomeGates.push({ x: 42, y: curY, theme: "start", color: course.groundTop || "#ec4899", labelKo: "🏁 출발!", labelVi: "🏁 XUẤT PHÁT!" });
       const obsList = (course.obstacles || []).slice().sort((a, b) => a.x - b.x);
       // Build ground terrain segments & place each config-defined obstacle cleanly
       for (const ob of obsList) {
@@ -1568,7 +1569,7 @@
         isGhost: Boolean(useGhost),
         ghostTime: useGhost ? activeGhost.t : null,
         customStrokes: useGhost ? activeGhost.strokes : null,
-        x: 110 - idx * 4,
+        x: [164, 114, 150][idx] || (110 + idx * 14),
         y: 270,
         yLaneOffset: -6 - idx * 7,
         alpha: useGhost ? 0.96 : 0.88 - idx * 0.06,
