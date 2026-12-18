@@ -49,7 +49,7 @@
       pWheel: "바퀴", pHook: "갈고리", pZig: "번개",
       charLbl: "캐릭터 · Nhân vật",
       restartLbl: "처음부터 · Chơi lại",
-      winBadge: "🏆 1등 우승! · VỀ NHẤT!",
+      winBadge: "🏆 1등 대우승!! · VÔ ĐỊCH!!",
       loseBadge: "🥈 아깝다 2등! · VỀ NHÌ!",
       legLbl: "내 전설의 다리 · Chân đã vẽ",
       fmTime: "기록 · Giờ", fmStars: "별 · Sao", fmSwaps: "변신 · Đổi",
@@ -79,7 +79,7 @@
       pWheel: "바퀴", pHook: "갈고리", pZig: "번개",
       charLbl: "꼬룡이 친구들",
       restartLbl: "처음부터",
-      winBadge: "🏆 1등 우승!",
+      winBadge: "🏆 1등 대우승!!",
       loseBadge: "🥈 아깝다 2등!",
       legLbl: "내가 그린 다리",
       fmTime: "기록", fmStars: "별", fmSwaps: "변신",
@@ -109,7 +109,7 @@
       pWheel: "Bánh xe", pHook: "Móc leo", pZig: "Tia chớp",
       charLbl: "Nhân vật",
       restartLbl: "Chơi lại",
-      winBadge: "🏆 VỀ NHẤT RỒI!",
+      winBadge: "🏆 VÔ ĐỊCH!!",
       loseBadge: "🥈 VỀ NHÌ! THỬ LẠI NHÉ!",
       legLbl: "Đôi chân bạn đã vẽ",
       fmTime: "Thời gian", fmStars: "Sao", fmSwaps: "Đổi chân",
@@ -179,8 +179,59 @@
     tone(base, 0.16, "triangle", 0.11, 0, base * 0.84);
     tone(base * 1.18, 0.14, "sine", 0.07, 0.07, base * 1.32);
   }
+  function sfxFirework(delay = 0) {
+    if (!soundOn) return;
+    const ctx = ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    // Crisp firework POP burst + sparkling high chimes
+    const dur = 0.22;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.055));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = ctx.createBiquadFilter();
+    filt.type = "bandpass";
+    filt.frequency.setValueAtTime(1100 + Math.random() * 600, now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.18, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+    // Sparkle cascade notes
+    [1318.5, 1567.98, 2093.0].forEach((f, idx) => {
+      tone(f, 0.14, "sine", 0.065, delay + 0.04 + idx * 0.045, f * 1.08);
+    });
+  }
+
   function sfxWin() {
-    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, 0.24, "triangle", 0.14, i * 0.08));
+    // Grand Mario-Kart / Olympic podium brass fanfare + 3 booming fireworks!
+    const melody = [
+      { f: 523.25, t: 0.00, d: 0.14 }, // C5
+      { f: 659.25, t: 0.12, d: 0.14 }, // E5
+      { f: 783.99, t: 0.24, d: 0.14 }, // G5
+      { f: 1046.5, t: 0.36, d: 0.30 }, // C6!
+      { f: 783.99, t: 0.64, d: 0.14 }, // G5
+      { f: 1046.5, t: 0.78, d: 0.62 }, // C6!! (grand hold)
+    ];
+    for (const n of melody) {
+      tone(n.f, n.d, "triangle", 0.16, n.t);
+      tone(n.f * 0.5, n.d, "sawtooth", 0.06, n.t);
+      tone(n.f * 1.5, n.d * 0.85, "sine", 0.055, n.t + 0.01);
+    }
+    // Final shimmering triumphant C-major chord
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f) => {
+      tone(f, 0.75, "sine", 0.06, 0.80);
+    });
+    sfxFirework(0.18);
+    sfxFirework(0.55);
+    sfxFirework(0.95);
   }
   function sfxLose() {
     [440, 392, 330, 293.66].forEach((f, i) => tone(f, 0.2, "sine", 0.11, i * 0.1));
@@ -655,6 +706,9 @@
   const dctx = drawCanvas.getContext("2d");
   const winLegCanvas = document.getElementById("win-leg-preview");
   const wctx = winLegCanvas.getContext("2d");
+  const winFxCanvas = document.getElementById("win-fx-canvas");
+  const fxctx = winFxCanvas ? winFxCanvas.getContext("2d") : null;
+  const winStreakPill = document.getElementById("win-streak-pill");
 
   const slowmoBadge = document.getElementById("slowmo-badge");
   const modeBanner = document.getElementById("mode-banner");
@@ -721,6 +775,13 @@
   let raceStarted = false;
   let raceFinished = false;
   let playerWon = false;
+  let winCeremonySec = 0;
+  let winFlashAlpha = 0;
+  let winOverlayShown = false;
+  let winFireworkTimer = 0;
+  let winFireworkCount = 0;
+  let winStreak = 0;
+  let winConfetti = [];
   let elapsedSec = 0;
   let starsCollected = 0;
   let swapCount = 0;
@@ -1477,6 +1538,12 @@
     raceStarted = false;
     raceFinished = false;
     playerWon = false;
+    winCeremonySec = 0;
+    winFlashAlpha = 0;
+    winOverlayShown = false;
+    winFireworkTimer = 0;
+    winFireworkCount = 0;
+    winConfetti = [];
     elapsedSec = 0;
     starsCollected = 0;
     swapCount = 0;
@@ -1500,6 +1567,9 @@
     shakeTime = 0;
 
     finishOverlay.hidden = true;
+    finishOverlay.classList.remove("is-win", "is-lose");
+    if (winStreakPill) winStreakPill.hidden = true;
+    if (fxctx) fxctx.clearRect(0, 0, winFxCanvas.width, winFxCanvas.height);
     slowmoBadge.hidden = true;
     if (modeBanner) modeBanner.hidden = true;
     hintBanner.hidden = false;
@@ -1949,9 +2019,131 @@
     minimapRival.style.left = `${rPct}%`;
     timerVal.textContent = `${elapsedSec.toFixed(1)}s`;
 
+    // Update 1st-place fireworks & tumbling rainbow confetti shower!
+    if (raceFinished) {
+      winCeremonySec += dtSec;
+      if (winFlashAlpha > 0) winFlashAlpha = Math.max(0, winFlashAlpha - dtSec * 2.4);
+
+      if (playerWon) {
+        winFireworkTimer -= dtSec;
+        if (winFireworkTimer <= 0) {
+          winFireworkTimer = winOverlayShown ? 0.72 : 0.36;
+          spawnWinFirework(
+            80 + Math.random() * (raceCanvas.width - 160),
+            48 + Math.random() * 145
+          );
+          if (winOverlayShown && Math.random() < 0.55) sfxFirework(0);
+        }
+        // Keep joyful gentle victory hops on the podium!
+        if (!winOverlayShown && chassis.position.y > sampleTerrainY(chassis.position.x) - 92 && Math.sin(winCeremonySec * 14) > 0.92) {
+          Body.setVelocity(chassis, { x: chassis.velocity.x * 0.85, y: -4.2 });
+        }
+        if (!winOverlayShown && winCeremonySec >= 1.35) {
+          winOverlayShown = true;
+          finishOverlay.hidden = false;
+        }
+      } else if (!winOverlayShown && winCeremonySec >= 0.35) {
+        winOverlayShown = true;
+        finishOverlay.hidden = false;
+      }
+
+      // Advance screen-space confetti & firework sparks
+      for (let i = winConfetti.length - 1; i >= 0; i -= 1) {
+        const c = winConfetti[i];
+        c.life -= dtSec;
+        c.x += c.vx * dtSec * 60;
+        c.y += c.vy * dtSec * 60;
+        c.vy += c.g * dtSec * 60;
+        c.vx *= c.drag;
+        c.rot += c.vrot * dtSec * 60;
+        if (c.life <= 0 || c.y > raceCanvas.height + 30) {
+          winConfetti.splice(i, 1);
+        }
+      }
+    }
+
     // Check Finish Line!
     if (raceStarted && !raceFinished && chassis.position.x >= course.finishX) {
       finishRace();
+    }
+  }
+
+  function spawnWinFirework(sx, sy) {
+    winFireworkCount += 1;
+    const palettes = [
+      ["#fde047", "#f59e0b", "#ffffff", "#fb7185"],
+      ["#38bdf8", "#a855f7", "#fde047", "#ffffff"],
+      ["#34d399", "#fbbf24", "#ec4899", "#ffffff"],
+    ];
+    const pal = palettes[winFireworkCount % palettes.length];
+    const count = 34;
+    for (let i = 0; i < count; i += 1) {
+      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.16;
+      const spd = 1.8 + Math.random() * 4.4;
+      winConfetti.push({
+        kind: i % 5 === 0 ? "star" : "spark",
+        x: sx,
+        y: sy,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 0.6,
+        g: 0.065,
+        drag: 0.965,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.25,
+        size: i % 5 === 0 ? 7.5 : 3.2 + Math.random() * 2.5,
+        color: pal[i % pal.length],
+        life: 0.95 + Math.random() * 0.65,
+        maxLife: 1.6,
+      });
+    }
+  }
+
+  function spawnWinConfettiShower(count = 75) {
+    const colors = ["#fde047", "#ec4899", "#38bdf8", "#34d399", "#f97316", "#a855f7", "#fb7185"];
+    for (let i = 0; i < count; i += 1) {
+      winConfetti.push({
+        kind: i % 6 === 0 ? "star" : "ribbon",
+        x: Math.random() * raceCanvas.width,
+        y: -15 - Math.random() * 140,
+        vx: (Math.random() - 0.5) * 2.4,
+        vy: 1.4 + Math.random() * 2.6,
+        g: 0.032,
+        drag: 0.992,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.22,
+        size: 5 + Math.random() * 5,
+        color: colors[i % colors.length],
+        life: 2.8 + Math.random() * 1.8,
+        maxLife: 4.6,
+      });
+    }
+  }
+
+  function renderWinConfetti(ctx) {
+    for (const c of winConfetti) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, c.life / Math.min(0.6, c.maxLife)));
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rot);
+      ctx.fillStyle = c.color;
+      if (c.kind === "ribbon") {
+        ctx.fillRect(-c.size, -c.size * 0.45, c.size * 2, c.size * 0.9);
+      } else if (c.kind === "star") {
+        ctx.beginPath();
+        for (let k = 0; k < 10; k += 1) {
+          const rad = k % 2 === 0 ? c.size : c.size * 0.44;
+          const a = -Math.PI / 2 + (k * Math.PI) / 5;
+          if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, c.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
 
@@ -1970,19 +2162,49 @@
 
   function finishRace() {
     raceFinished = true;
+    winCeremonySec = 0;
+    winOverlayShown = false;
+    winFireworkTimer = 0.05;
+    winFireworkCount = 0;
+    winConfetti = [];
     slowmoBadge.hidden = true;
+    if (modeBanner) modeBanner.hidden = true;
     const course = COURSES[courseIdx];
     playerWon = rivalState.x < course.finishX;
     const finalTime = Number(elapsedSec.toFixed(1));
     const isNewBest = saveBest(courseIdx, finalTime);
 
-    spawnParticles(chassis.position.x, chassis.position.y - 20, "#fbbf24", 36);
+    finishOverlay.classList.toggle("is-win", playerWon);
+    finishOverlay.classList.toggle("is-lose", !playerWon);
+
     if (playerWon) {
+      winStreak += 1;
+      winFlashAlpha = 0.85;
+      shakeTime = 0.34;
+      spawnParticles(chassis.position.x, chassis.position.y - 24, "#fde047", 55);
+      spawnWinConfettiShower(95);
+      spawnWinFirework(raceCanvas.width * 0.25, 95);
+      spawnWinFirework(raceCanvas.width * 0.75, 85);
       sfxWin();
       speakVoice("win");
     } else {
+      winStreak = 0;
+      spawnParticles(chassis.position.x, chassis.position.y - 20, "#94a3b8", 20);
       sfxLose();
       speakVoice("lose");
+    }
+
+    if (winStreakPill) {
+      if (playerWon && winStreak >= 2) {
+        winStreakPill.textContent = lang === "vi"
+          ? `🔥 Chuỗi ${winStreak} lần vô địch!!`
+          : lang === "ko"
+            ? `🔥 ${winStreak}연승 대폭발!!`
+            : `🔥 ${winStreak}연승!! · Chuỗi ${winStreak} thắng!!`;
+        winStreakPill.hidden = false;
+      } else {
+        winStreakPill.hidden = true;
+      }
     }
 
     document.getElementById("finish-badge").textContent = playerWon ? tr("winBadge") : tr("loseBadge");
@@ -2012,7 +2234,9 @@
       wctx.restore();
     }
 
-    finishOverlay.hidden = false;
+    // Keep finishOverlay hidden during the brief celebratory fireworks moment; stepSimulation reveals it cleanly!
+    finishOverlay.hidden = true;
+    updatePadActionButtons();
   }
 
   // ===== RENDERING =====
@@ -2070,16 +2294,22 @@
     }
     rctx.restore();
 
-    // World camera transform
+    // World camera transform (with dramatic 1st-place celebration zoom-in!)
     rctx.save();
     let sx = 0, sy = 0;
     if (shakeTime > 0) {
-      sx = (Math.random() - 0.5) * 8;
-      sy = (Math.random() - 0.5) * 8;
+      sx = (Math.random() - 0.5) * 11;
+      sy = (Math.random() - 0.5) * 11;
+    }
+    if (raceFinished && playerWon) {
+      const zoom = 1 + Math.min(0.16, winCeremonySec * 0.22);
+      rctx.translate(W / 2, H / 2);
+      rctx.scale(zoom, zoom);
+      rctx.translate(-W / 2, -H / 2);
     }
     rctx.translate(-camX + sx, -camY + sy);
 
-    // Draw Finish Gate (Checkered Banner)
+    // Draw Finish Gate (Checkered Banner + Snappable Red/Gold Finish Tape!)
     const fx = course.finishX;
     const fy = sampleTerrainY(fx);
     rctx.fillStyle = "#ffffff";
@@ -2090,6 +2320,31 @@
         rctx.fillRect(fx + 6 + c * 11, fy - 148 + r * 11, 11, 11);
       }
     }
+    // Finish ribbon tape that SNAPS cleanly as Kkoryong bursts across!
+    rctx.save();
+    rctx.strokeStyle = "#f43f5e";
+    rctx.lineWidth = 7;
+    rctx.lineCap = "round";
+    if (!raceFinished) {
+      rctx.beginPath();
+      rctx.moveTo(fx, fy - 62);
+      rctx.lineTo(fx, fy - 18);
+      rctx.stroke();
+      rctx.strokeStyle = "#fde047";
+      rctx.lineWidth = 2.5;
+      rctx.setLineDash([6, 6]);
+      rctx.stroke();
+    } else {
+      const flutter = Math.sin(winCeremonySec * 16) * 8;
+      const spread = Math.min(48, winCeremonySec * 70);
+      rctx.beginPath();
+      rctx.moveTo(fx, fy - 62);
+      rctx.quadraticCurveTo(fx + spread * 0.5, fy - 56 + flutter, fx + spread, fy - 38 - flutter);
+      rctx.moveTo(fx, fy - 18);
+      rctx.quadraticCurveTo(fx - spread * 0.4, fy - 24 - flutter, fx - spread * 0.8, fy - 10 + flutter);
+      rctx.stroke();
+    }
+    rctx.restore();
 
     // Draw terrain & obstacles
     for (const v of staticVisuals) {
@@ -2409,6 +2664,13 @@
       } else {
         rctx.drawImage(pImg, -33, -44, 66, 66);
       }
+      // Golden Victory Crown on Kkoryong's head when winning 1st place!
+      if (raceFinished && playerWon) {
+        const crownBob = Math.sin(winCeremonySec * 12) * 3;
+        rctx.font = "28px sans-serif";
+        rctx.textAlign = "center";
+        rctx.fillText("👑", 0, -45 + crownBob);
+      }
     }
     rctx.restore();
 
@@ -2491,6 +2753,48 @@
     }
 
     rctx.restore();
+
+    // Screen-space 1st-place celebration FX: Golden Flash + Huge Podium Banner + Fireworks/Confetti!
+    if (raceFinished && playerWon) {
+      if (!winOverlayShown) {
+        // Big celebratory rainbow fireworks & confetti directly on the race stage
+        renderWinConfetti(rctx);
+
+        // Huge punching 1st-place victory headline during the 1.35s ceremony!
+        const popScale = Math.min(1, 0.4 + winCeremonySec * 3.8);
+        const bounce = 1 + Math.sin(winCeremonySec * 14) * 0.04;
+        rctx.save();
+        rctx.translate(W / 2, 74);
+        rctx.scale(popScale * bounce, popScale * bounce);
+        const headline = lang === "vi" ? "🏆 VÔ ĐỊCH!! 🏆" : lang === "ko" ? "🏆 1등 대우승!! 🏆" : "🏆 1등 대우승!! · VÔ ĐỊCH!!";
+        rctx.font = "900 28px 'Pretendard', sans-serif";
+        rctx.textAlign = "center";
+        rctx.lineWidth = 8;
+        rctx.strokeStyle = "#7c2d12";
+        rctx.strokeText(headline, 0, 0);
+        const grad = rctx.createLinearGradient(0, -24, 0, 10);
+        grad.addColorStop(0, "#fef08a");
+        grad.addColorStop(0.55, "#f59e0b");
+        grad.addColorStop(1, "#ec4899");
+        rctx.fillStyle = grad;
+        rctx.fillText(headline, 0, 0);
+        rctx.restore();
+      }
+
+      // Golden camera flash right at finish line impact
+      if (winFlashAlpha > 0.01) {
+        rctx.save();
+        rctx.fillStyle = `rgba(254, 240, 138, ${winFlashAlpha.toFixed(3)})`;
+        rctx.fillRect(0, 0, W, H);
+        rctx.restore();
+      }
+
+      // Keep fireworks & confetti raining behind the Victory Card modal too!
+      if (fxctx && winOverlayShown) {
+        fxctx.clearRect(0, 0, winFxCanvas.width, winFxCanvas.height);
+        renderWinConfetti(fxctx);
+      }
+    }
   }
 
   // ===== INTERACTIVE DRAW PAD =====
@@ -2742,6 +3046,11 @@
         legPtsCount: currentLegPts.length,
         legRadius: Math.round(currentLegRadius),
         legAAngle: legA ? Number(legA.angle.toFixed(4)) : 0,
+        winCeremonySec: Number(winCeremonySec.toFixed(2)),
+        winOverlayShown,
+        winFireworkCount,
+        winConfettiCount: winConfetti.length,
+        winStreak,
         lang,
       };
     },

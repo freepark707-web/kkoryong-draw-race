@@ -60,10 +60,16 @@
 
         <!-- Finish Overlay -->
         <div id="finish-overlay" class="finish-overlay" hidden>
-          <div class="finish-card">
-            <div class="finish-badge" id="finish-badge">🏆 1등 우승! · VỀ NHẤT!</div>
+          <canvas id="win-fx-canvas" class="win-fx-canvas" width="540" height="360"></canvas>
+          <div class="finish-card" id="finish-card">
+            <div class="win-sunburst" aria-hidden="true"></div>
+            <div class="finish-badge" id="finish-badge">🏆 1등 대우승!! · VÔ ĐỊCH!!</div>
+            <div class="win-streak-pill" id="win-streak-pill" hidden></div>
             <div class="finish-visuals">
-              <img id="finish-char-img" class="finish-char" src="assets/chars/kkoryong.png" alt="" />
+              <div class="finish-char-wrap">
+                <span class="win-crown" id="win-crown" aria-hidden="true">👑</span>
+                <img id="finish-char-img" class="finish-char" src="assets/chars/kkoryong.png" alt="" />
+              </div>
               <div class="finish-leg-box">
                 <span id="finish-leg-label">내 전설의 다리 · Chân đã vẽ</span>
                 <canvas id="win-leg-preview" width="120" height="84"></canvas>
