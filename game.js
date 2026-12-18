@@ -38,9 +38,12 @@
       hintStairs: "🪝 계단! 갈고리처럼 그려봐! · Cầu thang! Vẽ móc nhé!",
       padTitle: "✏️ 여기에 다리 그리기! (달리는 중 언제든 변신!)",
       padTitle: "✏️ 다리를 여러 번 그린 뒤 [출발!] 누르세요!",
+      padLockedTitle: "🔒 달리는 중! 새 다리는 [처음부터]로!",
       padWater: "여러 선 그리기 가능!",
+      padLockedWater: "🏁 끝까지 파이팅!",
       clearLbl: "지우기 · Xóa",
       goStartLbl: "출발! · Chạy!",
+      goLockedLbl: "달리는 중 · Đang đua!",
       goSwapLbl: "변신! · Đổi chân!",
       presetLbl: "원터치 모양 · Mẫu nhanh",
       pWheel: "바퀴", pHook: "갈고리", pZig: "번개",
@@ -65,9 +68,12 @@
       hintLow: "💡 천장이 낮아요! 다리를 작게 그려봐요!",
       hintStairs: "🪝 계단 등장! 갈고리 모양이 잘 올라가요!",
       padTitle: "✏️ 다리를 여러 번 그린 뒤 [출발!] 누르세요!",
+      padLockedTitle: "🔒 달리는 중! 새 다리는 [처음부터]로!",
       padWater: "여러 선 그리기 가능!",
+      padLockedWater: "🏁 끝까지 파이팅!",
       clearLbl: "지우기",
       goStartLbl: "출발!",
+      goLockedLbl: "달리는 중!",
       goSwapLbl: "변신!",
       presetLbl: "원터치 모양",
       pWheel: "바퀴", pHook: "갈고리", pZig: "번개",
@@ -92,9 +98,12 @@
       hintLow: "💡 Trần thấp quá! Hãy vẽ chân nhỏ lại nhé!",
       hintStairs: "🪝 Cầu thang kìa! Vẽ hình móc leo siêu nhanh!",
       padTitle: "✏️ Vẽ nhiều nét xong bấm [Chạy!] nhé!",
+      padLockedTitle: "🔒 Đang đua! Bấm [Chơi lại] để vẽ chân mới!",
       padWater: "Vẽ được nhiều nét!",
+      padLockedWater: "🏁 Cố lên nào!",
       clearLbl: "Xóa",
       goStartLbl: "Chạy!",
+      goLockedLbl: "Đang đua!",
       goSwapLbl: "Đổi chân!",
       presetLbl: "Mẫu vẽ nhanh",
       pWheel: "Bánh xe", pHook: "Móc leo", pZig: "Tia chớp",
@@ -242,14 +251,14 @@
       icon: "🦵",
       color: "#10b981",
       label: { both: "🦵 다리! · Đôi chân!", ko: "🦵 다리!", vi: "🦵 Đôi chân!" },
-      speed: 2.75,
+      speed: 2.8,
       motorOmega: 0.09,
-      traction: 0.0032,
+      traction: 0.0036,
       restitution: 0.0,
-      friction: 0.24,
+      friction: 0.16,
       jumpImpulse: 0,
       jumpIntervalMs: 0,
-      strideForce: 0.0040,
+      strideForce: 0.0046,
       strideIntervalMs: 320,
       strideLift: 0,
     },
@@ -317,14 +326,14 @@
     ],
   };
 
-  // ===== ① LEG ZONE CONFIG (Hip/pelvis pivot BEHIND Kkoryong — character ALWAYS on top!) =====
+  // ===== ① LEG ZONE CONFIG (Classic Draw Climber bold centered rotation around character!) =====
   const LEG_ZONE_CONFIG = {
-    hubOffsetY: 8,         // Pelvis/hip pivot for legs & spring (swings naturally from hips!)
-    wheelHubOffsetY: 16,   // Pelvis pivot for rotating wheel/chaos (spins around hips behind character!)
-    maxWidth: 74,          // Hard horizontal bound of drawn leg area
-    maxHeight: 46,         // Hard vertical bound strictly below hips
-    wheelRadiusMax: 30,    // Hard max radius for circular wheel
-    chaosRadiusMax: 30,    // Hard max radius for rotating chaos polygon
+    hubOffsetY: 6,         // Natural hip/waist pivot for legs & spring
+    wheelHubOffsetY: 8,    // Natural center-body axle for rotating wheel & chaos polygons
+    maxWidth: 96,          // Generous horizontal span for drawn legs/spring
+    maxHeight: 62,         // Generous vertical span for drawn legs/spring
+    wheelRadiusMax: 44,    // Full-size bold circular wheel
+    chaosRadiusMax: 44,    // Full-size bold rotating triangle/square/chaos polygon
   };
 
   // ===== ② CHARACTER STRAIN ("끙끙 상태") CONFIG =====
@@ -795,12 +804,31 @@
   }
 
   function updatePadActionButtons() {
+    const padCol = document.querySelector(".pad-column");
+    const padTitleEl = document.getElementById("pad-title");
+    const padWaterEl = document.getElementById("pad-watermark");
+    const locked = raceStarted || raceFinished;
+
+    if (padCol) padCol.classList.toggle("is-locked", locked);
+    if (padTitleEl) padTitleEl.textContent = locked ? tr("padLockedTitle") : tr("padTitle");
+    if (padWaterEl) padWaterEl.textContent = locked ? tr("padLockedWater") : tr("padWater");
+    if (btnClearPad) btnClearPad.disabled = locked;
+    document.querySelectorAll(".preset-btn").forEach((b) => {
+      b.disabled = locked;
+    });
+
     if (!btnGoPad || !goLbl) return;
+    if (locked) {
+      goLbl.textContent = tr("goLockedLbl");
+      btnGoPad.disabled = true;
+      btnGoPad.classList.remove("is-ready");
+      return;
+    }
     const hasPending = pendingStrokes.length > 0;
-    const baseText = raceStarted ? tr("goSwapLbl") : tr("goStartLbl");
+    const baseText = tr("goStartLbl");
     goLbl.textContent = hasPending ? `${baseText} (${pendingStrokes.length})` : baseText;
-    btnGoPad.disabled = !hasPending || raceFinished;
-    btnGoPad.classList.toggle("is-ready", hasPending && !raceFinished);
+    btnGoPad.disabled = !hasPending;
+    btnGoPad.classList.toggle("is-ready", hasPending);
   }
 
   // ===== MULTI-STROKE NORMALIZATION (Shared bounding box preserves relative positions!) =====
@@ -850,23 +878,23 @@
     const cy = (minY + maxY) / 2;
 
     if (mode === "wheel" || mode === "chaos") {
-      // Rotating wheel / chaos: centered around lower hub, hard-capped radius so it NEVER covers character!
+      // Classic bold rotating wheel / polygon centered around character axle
       const capR = mode === "wheel" ? LEG_ZONE_CONFIG.wheelRadiusMax : LEG_ZONE_CONFIG.chaosRadiusMax;
       const centered = resampled.map((s) => s.map((p) => ({ x: p.x - cx, y: p.y - cy })));
       let maxR = 1;
       for (const s of centered) {
         for (const p of s) maxR = Math.max(maxR, Math.hypot(p.x, p.y));
       }
-      const desiredR = Math.max(20, Math.min(capR, maxR * 0.55));
+      const desiredR = Math.max(30, Math.min(capR, maxR * 0.72));
       const scale = desiredR / maxR;
       return centered.map((s) => s.map((p) => ({ x: p.x * scale, y: p.y * scale })));
     }
 
-    // ① Legs & Spring: Strictly confined BELOW feet (x in [-maxWidth/2..+maxWidth/2], y in [0..maxHeight])!
+    // Legs & Spring: bold natural span sprouting cleanly downward from hip/waist pivot
     const scaleX = LEG_ZONE_CONFIG.maxWidth / w;
     const scaleY = LEG_ZONE_CONFIG.maxHeight / h;
-    const scale = Math.min(scaleX, scaleY, 0.72);
-    const minScale = Math.max(scale, Math.min(26 / Math.max(w, h), scaleX, scaleY));
+    const scale = Math.min(scaleX, scaleY, 0.88);
+    const minScale = Math.max(scale, Math.min(34 / Math.max(w, h), scaleX, scaleY));
     return resampled.map((s) => s.map((p) => ({
       x: (p.x - cx) * minScale,
       y: Math.max(0, (p.y - minY) * minScale),
@@ -1191,6 +1219,10 @@
         group: -1,
       },
     });
+    if (modeCfg.id === "spring") {
+      // Spring MUST stay strictly vertical (NEVER spin/rotate on impact!)
+      Body.setInertia(compound, Infinity);
+    }
 
     // CRITICAL: Compute exact local hub offset from Matter's shifted center-of-mass!
     const hubOffset = Vector.sub({ x: hubX, y: hubY }, compound.position);
@@ -1215,7 +1247,7 @@
   }
 
   function attachStrokes(rawStrokes, isPreset = false, forcedMode = null) {
-    if (!world || !chassis || raceFinished) return;
+    if (!world || !chassis || raceStarted || raceFinished) return;
     const validRaw = (rawStrokes || []).filter((s) => Array.isArray(s) && s.length >= 2);
     if (!validRaw.length) return;
 
@@ -1263,7 +1295,7 @@
 
     legBSplitMode = false;
     if (currentMode === "wheel") {
-      const wr = Math.max(20, Math.min(LEG_ZONE_CONFIG.wheelRadiusMax, currentLegRadius));
+      const wr = Math.max(30, Math.min(LEG_ZONE_CONFIG.wheelRadiusMax, currentLegRadius));
       currentLegRadius = wr;
       const built = createWheelBody(hubX, hubY, wr, modeCfg, currentHubOffsetY);
       legA = built.body;
@@ -1541,9 +1573,9 @@
           }
         }
       } else if (currentMode === "spring") {
-        // 🌀 SPRING MODE: The ONLY mode that boing-jumps periodically!
-        const coilUpright = -legA.angle * 0.22 - legA.angularVelocity * 0.35;
-        Body.setAngularVelocity(legA, legA.angularVelocity + coilUpright);
+        // 🌀 SPRING MODE: Strictly vertical boing-jump (ZERO spinning/rotation ever!)
+        Body.setAngle(legA, 0);
+        Body.setAngularVelocity(legA, 0);
         springTimerMs -= effMs;
         springSquash *= Math.exp(-effDt * 8);
 
@@ -1582,10 +1614,10 @@
           }
         }
         // Alternating hip-pivot walking pendulum (gentle & grounded — ZERO pole-vaulting!)
-        const targetAngA = stridePhase * 0.28;
-        const targetAngB = -stridePhase * 0.28;
-        const wA = Math.max(-0.08, Math.min(0.08, (targetAngA - legA.angle) * 0.14)) * timeScale;
-        const wB = legB ? Math.max(-0.08, Math.min(0.08, (targetAngB - legB.angle) * 0.14)) * timeScale : 0;
+        const targetAngA = stridePhase * 0.22;
+        const targetAngB = -stridePhase * 0.22;
+        const wA = Math.max(-0.07, Math.min(0.07, (targetAngA - legA.angle) * 0.14)) * timeScale;
+        const wB = legB ? Math.max(-0.07, Math.min(0.07, (targetAngB - legB.angle) * 0.14)) * timeScale : 0;
         Body.setAngularVelocity(legA, wA);
         if (legB) Body.setAngularVelocity(legB, wB);
         if (legContactFrames > 0) {
@@ -1766,6 +1798,12 @@
     }
 
     Engine.update(engine, Math.max(2, effDt * 1000));
+
+    // Keep Spring strictly upright (0 rotation) after physics step too!
+    if (legA && currentMode === "spring") {
+      Body.setAngle(legA, 0);
+      Body.setAngularVelocity(legA, 0);
+    }
 
     // Post-step anti-bounce clamp for non-spring modes (allows smooth step/slope climb, zero air hops!)
     if (legA && currentMode !== "spring" && launchGraceTimer <= 0) {
@@ -2303,8 +2341,7 @@
       rctx.restore();
     }
 
-    // ① STRICT LAYER ORDER: Drawn legs/wheel/spring ALWAYS render BELOW & BEHIND Kkoryong!
-    // Character is ALWAYS rendered LAST (ON TOP) so face & body are NEVER covered!
+    // Classic Draw Climber natural 3-layer order: Back Leg -> Kkoryong (+ 끙끙 flush) -> Front Rotating Leg/Wheel!
     const hubX = chassis.position.x;
     const hubY = chassis.position.y + currentHubOffsetY;
     const modeColor = (MODE_CONFIG[currentMode] || MODE_CONFIG.chaos).color;
@@ -2315,41 +2352,12 @@
       rctx.translate(hubX, hubY);
       const backAng = (currentMode === "legs" || legBSplitMode) ? legB.angle : legB.angle + Math.PI;
       for (const s of legBStrokes) {
-        drawLegPolyline(rctx, s, backAng, CHARS[playerCharId].color, "#1e1b4b", 9);
+        drawLegPolyline(rctx, s, backAng, CHARS[playerCharId].color, "#1e1b4b", 10);
       }
       rctx.restore();
     }
 
-    // Layer 2 (Middle-Below): Leg A / Wheel / Spring + Axle Bolt (STRICTLY under feet!)
-    if (legA && legAStrokes.length) {
-      rctx.save();
-      rctx.translate(hubX, hubY);
-      if (currentMode === "wheel") {
-        const wr = Math.max(20, Math.min(LEG_ZONE_CONFIG.wheelRadiusMax, currentLegRadius));
-        rctx.strokeStyle = "rgba(14, 165, 233, 0.34)";
-        rctx.lineWidth = 5;
-        rctx.beginPath();
-        rctx.arc(0, 0, wr, 0, Math.PI * 2);
-        rctx.stroke();
-        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, modeColor, "#1e1b4b", 8);
-      } else if (currentMode === "spring") {
-        rctx.scale(1 + springSquash * 0.65, 1 - springSquash * 0.65);
-        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, modeColor, "#1e1b4b", 9);
-      } else {
-        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, CHARS[playerCharId].legColor, "#1e1b4b", 9);
-      }
-      // Glowing center axle bolt under feet
-      rctx.fillStyle = "#fde047";
-      rctx.strokeStyle = "#1e1b4b";
-      rctx.lineWidth = 2;
-      rctx.beginPath();
-      rctx.arc(0, 0, 6, 0, Math.PI * 2);
-      rctx.fill();
-      rctx.stroke();
-      rctx.restore();
-    }
-
-    // Layer 3 (TOP — ALWAYS 100% VISIBLE): Official Kkoryong Saddle + Character + ② Strain Reaction!
+    // Layer 2 (Middle): Official Kkoryong Character + ② Crimson Strain Reaction!
     rctx.save();
     const shiverX = strainIntensity > 0.02
       ? Math.sin(performance.now() * 0.001 * STRAIN_CONFIG.shakeFreqHz * Math.PI * 2) * STRAIN_CONFIG.shakeAmpPx * strainIntensity
@@ -2362,14 +2370,6 @@
     if (currentMode === "spring" && springSquash > 0.01) {
       rctx.scale(1 + springSquash * 0.4, 1 - springSquash * 0.4);
     }
-    // Cute pastel skateboard/saddle pad right under feet
-    rctx.fillStyle = "#ffffff";
-    rctx.strokeStyle = strainIntensity > 0.2 ? "#ef4444" : modeColor;
-    rctx.lineWidth = 3;
-    rctx.beginPath();
-    rctx.roundRect(-24, 4, 48, 14, 7);
-    rctx.fill();
-    rctx.stroke();
 
     // Official Dragon Brother PNG (with UNMISTAKABLE comic crimson flush + rosy cheeks + heat halo when straining!)
     const pImg = charImages[playerCharId];
@@ -2394,19 +2394,48 @@
         tctx.fillStyle = `rgba(255, 24, 38, ${blushAlpha.toFixed(3)})`;
         tctx.fillRect(0, 0, 96, 96);
         tctx.globalCompositeOperation = "source-over";
-        rctx.drawImage(tintCanvas, -33, -46, 66, 66);
+        rctx.drawImage(tintCanvas, -33, -44, 66, 66);
 
         // Two bright cartoon hot-red cheeks right on the face!
         rctx.fillStyle = `rgba(255, 28, 52, ${(0.45 + 0.45 * strainIntensity).toFixed(2)})`;
         rctx.beginPath();
-        rctx.ellipse(-11, -18, 6.5, 4.2, 0, 0, Math.PI * 2);
-        rctx.ellipse(11, -18, 6.5, 4.2, 0, 0, Math.PI * 2);
+        rctx.ellipse(-11, -16, 6.5, 4.2, 0, 0, Math.PI * 2);
+        rctx.ellipse(11, -16, 6.5, 4.2, 0, 0, Math.PI * 2);
         rctx.fill();
       } else {
-        rctx.drawImage(pImg, -33, -46, 66, 66);
+        rctx.drawImage(pImg, -33, -44, 66, 66);
       }
     }
     rctx.restore();
+
+    // Layer 3 (Front — natural Draw Climber bold spin around center axle!): Leg A / Wheel / Spring + Golden Axle Bolt
+    if (legA && legAStrokes.length) {
+      rctx.save();
+      rctx.translate(hubX, hubY);
+      if (currentMode === "wheel") {
+        const wr = Math.max(30, Math.min(LEG_ZONE_CONFIG.wheelRadiusMax, currentLegRadius));
+        rctx.strokeStyle = "rgba(14, 165, 233, 0.34)";
+        rctx.lineWidth = 5;
+        rctx.beginPath();
+        rctx.arc(0, 0, wr, 0, Math.PI * 2);
+        rctx.stroke();
+        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, modeColor, "#1e1b4b", 9);
+      } else if (currentMode === "spring") {
+        rctx.scale(1 + springSquash * 0.65, 1 - springSquash * 0.65);
+        for (const s of legAStrokes) drawLegPolyline(rctx, s, 0, modeColor, "#1e1b4b", 10);
+      } else {
+        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, CHARS[playerCharId].legColor, "#1e1b4b", 10);
+      }
+      // Glowing golden center axle bolt
+      rctx.fillStyle = "#fde047";
+      rctx.strokeStyle = "#1e1b4b";
+      rctx.lineWidth = 2.2;
+      rctx.beginPath();
+      rctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.stroke();
+      rctx.restore();
+    }
 
     // Comic speech bubble (shows "끙끙…!" when straining, or contextual obstacle hint)
     const bubbleText = isStraining
@@ -2534,6 +2563,7 @@
   }
 
   function clearPendingStrokes() {
+    if (raceStarted || raceFinished) return;
     pendingStrokes = [];
     rawStroke = [];
     isDrawing = false;
@@ -2544,17 +2574,16 @@
   }
 
   function applyPendingStrokes() {
-    if (!pendingStrokes.length || raceFinished) return;
+    if (!pendingStrokes.length || raceStarted || raceFinished) return;
     attachStrokes(pendingStrokes, false, null);
   }
 
   drawCanvas.addEventListener("pointerdown", (e) => {
-    if (raceFinished) return;
+    if (raceStarted || raceFinished) return;
     e.preventDefault();
     drawCanvas.setPointerCapture(e.pointerId);
     isDrawing = true;
     rawStroke = [padPoint(e)];
-    if (raceStarted) slowmoBadge.hidden = false;
     renderPendingPad();
   });
 
@@ -2590,6 +2619,7 @@
   // ===== UI BUTTON WIRING =====
   document.querySelectorAll(".preset-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (raceStarted || raceFinished) return;
       const key = btn.dataset.preset;
       if (PRESETS[key]) attachStrokes([PRESETS[key]], true, PRESET_MODE_MAP[key] || null);
     });
@@ -2707,6 +2737,7 @@
         legBSplitMode,
         legPtsCount: currentLegPts.length,
         legRadius: Math.round(currentLegRadius),
+        legAAngle: legA ? Number(legA.angle.toFixed(4)) : 0,
         lang,
       };
     },
