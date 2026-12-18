@@ -14,7 +14,6 @@
   const charImages = {};
   for (const id of CHAR_IDS) {
     const img = new Image();
-    img.crossOrigin = "anonymous";
     img.src = CHARS[id].src;
     charImages[id] = img;
   }
@@ -5016,12 +5015,86 @@
         particles,
       });
 
+      // ===== RAZOR-SHARP 3D-PROJECTED 2D CHARACTER SPRITES (100% IMMUNE TO WEBGL TEXTURE/CORS/Z-CLIP!) =====
+      const laneCfg = window.KKORYONG_3D.getLaneConfig
+        ? window.KKORYONG_3D.getLaneConfig()
+        : { playerZ: 2.15, rivalZs: [-3.55, -1.65, 0.20] };
+      const pRenderX = chassis ? chassis.position.x : 110;
+      const pRenderY = raceStarted ? (chassis ? chassis.position.y : 240) : (refFloorY - 46);
+      const racersToDraw = [];
+      rivals.forEach((r, idx) => {
+        const rLaneZ = laneCfg.rivalZs[idx % laneCfg.rivalZs.length];
+        const rFloorPx = sampleTerrainY(r.x);
+        const rRenderY = raceStarted ? r.y : (rFloorPx - 46);
+        racersToDraw.push({
+          id: r.id,
+          x: r.x,
+          y: rRenderY,
+          laneZ: rLaneZ,
+          isPlayer: false,
+          worldH: 3.10,
+          offsetY: 0.22,
+          angle: 0,
+          scaleX: 1,
+          scaleY: 1,
+        });
+      });
+      const pJumbo = (activeItemType === "jumbo" && activeItemSec > 0) ? 1.35 : 1.0;
+      const pSqX = (currentMode === "spring" && springSquash > 0.01) ? (1 + springSquash * 0.30) : 1.0;
+      const pSqY = (currentMode === "spring" && springSquash > 0.01) ? (1 - springSquash * 0.30) : 1.0;
+      racersToDraw.push({
+        id: playerCharId,
+        x: pRenderX,
+        y: pRenderY,
+        laneZ: laneCfg.playerZ,
+        isPlayer: true,
+        worldH: 3.55 * pJumbo,
+        offsetY: 0.24,
+        angle: chassis ? chassis.angle * 0.45 : 0,
+        scaleX: pSqX,
+        scaleY: pSqY,
+      });
+      // Back-to-front depth sort so front-lane hero always sits cleanly in front of back-lane rivals!
+      racersToDraw.sort((a, b) => a.laneZ - b.laneZ);
+      const wobbleT = performance.now() * 0.035;
+      for (const rc of racersToDraw) {
+        const proj = window.KKORYONG_3D.projectToScreen(rc.x, rc.y, W, H, rc.laneZ, rc.offsetY, rc.worldH);
+        if (!proj || !proj.inView) continue;
+        let cImg = charImages[rc.id];
+        if (!cImg || !cImg.complete || !cImg.naturalWidth) {
+          cImg = document.querySelector(`.char-btn[data-char="${rc.id}"] img`);
+        }
+        const sz = proj.pxSize;
+        const wobX = (rc.isPlayer && strainIntensity > 0.05) ? Math.sin(wobbleT) * 3.5 * Math.min(1, strainIntensity) : 0;
+        rctx.save();
+        rctx.translate(proj.x + wobX, proj.y);
+        if (rc.angle) rctx.rotate(rc.angle);
+        rctx.scale(rc.scaleX, rc.scaleY);
+        if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+          rctx.shadowColor = "rgba(255, 255, 255, 0.96)";
+          rctx.shadowBlur = rc.isPlayer ? 6 : 4;
+          rctx.drawImage(cImg, -sz * 0.5, -sz * 0.92, sz, sz);
+          rctx.shadowBlur = 0;
+          rctx.drawImage(cImg, -sz * 0.5, -sz * 0.92, sz, sz);
+        } else {
+          // Ultra-safe colored badge while image downloads on slow mobile network
+          rctx.fillStyle = (CHARS[rc.id] && CHARS[rc.id].color) || "#10b981";
+          rctx.strokeStyle = "#ffffff";
+          rctx.lineWidth = 3;
+          rctx.beginPath();
+          rctx.arc(0, -sz * 0.45, sz * 0.34, 0, Math.PI * 2);
+          rctx.fill();
+          rctx.stroke();
+        }
+        rctx.restore();
+      }
+
       // Projected 2D Comic Speech Bubble cleanly anchored right above 3D Kkoryong!
       const bubbleText3D = isStraining
         ? (lang === "vi" ? "Ư ư… cố lên!" : lang === "ko" ? "끙끙… 힘내라!" : "끙끙…! · Ư ư…!")
         : (speechBubble.timer > 0 ? speechBubble.text : "");
       if (bubbleText3D && chassis) {
-        const proj = window.KKORYONG_3D.projectToScreen(chassis.position.x, chassis.position.y - 68, W, H);
+        const proj = window.KKORYONG_3D.projectToScreen(pRenderX, pRenderY - 72, W, H, laneCfg.playerZ, 0.85, 3.2);
         if (proj) {
           rctx.save();
           rctx.font = "800 12px 'Pretendard', sans-serif";

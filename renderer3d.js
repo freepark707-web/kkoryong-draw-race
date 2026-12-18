@@ -290,30 +290,42 @@
 
   function getCharTextures(charId, imgEl) {
     if (charTextures[charId]) return { main: charTextures[charId], outline: charOutlineTextures[charId] };
-    if (!imgEl || !imgEl.complete || !imgEl.naturalWidth) return null;
+
+    // Always try both JS Image object AND already-loaded DOM <img> button (100% immune to CORS/cache race!)
+    let srcImg = (imgEl && imgEl.complete && imgEl.naturalWidth > 0) ? imgEl : null;
+    if (!srcImg && typeof document !== "undefined") {
+      const domImg = document.querySelector(`.char-btn[data-char="${charId}"] img`);
+      if (domImg && domImg.complete && domImg.naturalWidth > 0) srcImg = domImg;
+    }
+    if (!srcImg) return null;
 
     // Crisp original official sprite texture (Rule 17 — zero modification!)
-    const mainC = document.createElement("canvas");
-    mainC.width = 256;
-    mainC.height = 256;
-    const mctx = mainC.getContext("2d");
-    // Subtle crisp white sticker rim so official Kkoryong dragon pops vividly over 3D sky & tracks!
-    const tmp = document.createElement("canvas");
-    tmp.width = 256;
-    tmp.height = 256;
-    const tctx = tmp.getContext("2d");
-    tctx.drawImage(imgEl, 14, 14, 228, 228);
-    tctx.globalCompositeOperation = "source-atop";
-    tctx.fillStyle = "#ffffff";
-    tctx.fillRect(0, 0, 256, 256);
+    let tex = null;
+    try {
+      const mainC = document.createElement("canvas");
+      mainC.width = 256;
+      mainC.height = 256;
+      const mctx = mainC.getContext("2d");
+      // Subtle crisp white sticker rim so official Kkoryong dragon pops vividly over 3D sky & tracks!
+      const tmp = document.createElement("canvas");
+      tmp.width = 256;
+      tmp.height = 256;
+      const tctx = tmp.getContext("2d");
+      tctx.drawImage(srcImg, 14, 14, 228, 228);
+      tctx.globalCompositeOperation = "source-atop";
+      tctx.fillStyle = "#ffffff";
+      tctx.fillRect(0, 0, 256, 256);
 
-    const ow = 7;
-    for (const [ox, oy] of [[-ow, 0], [ow, 0], [0, -ow], [0, ow], [-5, -5], [5, 5], [-5, 5], [5, -5]]) {
-      mctx.drawImage(tmp, ox, oy);
+      const ow = 7;
+      for (const [ox, oy] of [[-ow, 0], [ow, 0], [0, -ow], [0, ow], [-5, -5], [5, 5], [-5, 5], [5, -5]]) {
+        mctx.drawImage(tmp, ox, oy);
+      }
+      mctx.drawImage(srcImg, 14, 14, 228, 228);
+
+      tex = new THREE.CanvasTexture(mainC);
+    } catch (_) {
+      tex = new THREE.Texture(srcImg);
     }
-    mctx.drawImage(imgEl, 14, 14, 228, 228);
-
-    const tex = new THREE.CanvasTexture(mainC);
     if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
     tex.needsUpdate = true;
     charTextures[charId] = tex;
@@ -398,11 +410,15 @@
     if (!window.THREE || !canvasEl) return false;
     try {
       glCanvas = canvasEl;
+      glCanvas.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        ready = false;
+      }, false);
       renderer = new THREE.WebGLRenderer({
         canvas: glCanvas,
         antialias: true,
         alpha: false,
-        powerPreference: "high-performance",
+        powerPreference: "default",
       });
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1205,12 +1221,8 @@
     playerGroup.position.set(px, py, 2.15);
     playerGroup.scale.set(jumboScale, jumboScale, jumboScale);
 
-    const pTexObj = getCharTextures(st.playerCharId, st.charImages[st.playerCharId]);
-    playerSprite.visible = Boolean(pTexObj);
-    if (pTexObj && playerSprite.material.map !== pTexObj.main) {
-      playerSprite.material.map = pTexObj.main;
-      playerSprite.material.needsUpdate = true;
-    }
+    // Character sprites are rendered razor-sharp on the 2D overlay via projectToScreen (100% immune to WebGL texture/CORS/Z-clip issues!)
+    playerSprite.visible = false;
     // Red blush tint when straining!
     if (st.strainIntensity > 0.05) {
       const b = Math.min(1, st.strainIntensity);
@@ -1257,12 +1269,7 @@
       const rn = rivalNodes[idx];
       if (!rn) return;
       rn.grp.visible = true;
-      const rTex = getCharTextures(r.id, st.charImages[r.id]);
-      rn.sprite.visible = Boolean(rTex);
-      if (rTex && rn.sprite.material.map !== rTex.main) {
-        rn.sprite.material.map = rTex.main;
-        rn.sprite.material.needsUpdate = true;
-      }
+      rn.sprite.visible = false;
       const rx = wx(r.x);
       const rFloorPx = st.sampleTerrainY(r.x);
       const rTargetYPx = st.raceStarted ? r.y : (rFloorPx - 46);
@@ -1393,13 +1400,22 @@
     renderer.render(scene, camera);
   }
 
-  function projectToScreen(worldPxX, worldPxY, W, H) {
+  function projectToScreen(worldPxX, worldPxY, W, H, laneZ = 2.15, worldOffsetY = 0.85, worldHeight = 3.25) {
     if (!ready || !camera) return null;
-    const v = new THREE.Vector3(wx(worldPxX), wy(worldPxY) + 0.85, 1.85);
+    camera.updateMatrixWorld();
+    const baseY = wy(worldPxY) + worldOffsetY;
+    const v = new THREE.Vector3(wx(worldPxX), baseY, laneZ);
+    const vTop = new THREE.Vector3(wx(worldPxX), baseY + worldHeight, laneZ);
     v.project(camera);
+    vTop.project(camera);
+    const sx = (v.x * 0.5 + 0.5) * W;
+    const sy = (-v.y * 0.5 + 0.5) * H;
+    const syTop = (-vTop.y * 0.5 + 0.5) * H;
     return {
-      x: (v.x * 0.5 + 0.5) * W,
-      y: (-v.y * 0.5 + 0.5) * H,
+      x: sx,
+      y: sy,
+      pxSize: Math.max(24, Math.min(220, Math.abs(sy - syTop))),
+      inView: v.z >= -1 && v.z <= 1 && sx > -140 && sx < W + 140 && sy > -140 && sy < H + 140,
     };
   }
 
@@ -1409,6 +1425,7 @@
     syncPlayerLegs,
     render,
     projectToScreen,
+    getLaneConfig: () => ({ playerZ: 2.15, rivalZs: [-3.55, -1.65, 0.20] }),
     isReady: () => ready,
   };
 })();
