@@ -409,7 +409,7 @@
     ],
   };
 
-  // ===== ① LEG ZONE CONFIG (Classic Draw Climber bold centered rotation around character!) =====
+  // ===== ① LEG ZONE & SIZE-INDEPENDENT CLIMB / VISIBILITY CONFIG =====
   const LEG_ZONE_CONFIG = {
     hubOffsetY: 6,         // Natural hip/waist pivot for legs & spring
     wheelHubOffsetY: 8,    // Natural center-body axle for rotating wheel & chaos polygons
@@ -417,6 +417,29 @@
     maxHeight: 62,         // Generous vertical span for drawn legs/spring
     wheelRadiusMax: 44,    // Full-size bold circular wheel
     chaosRadiusMax: 44,    // Full-size bold rotating triangle/square/chaos polygon
+  };
+
+  // ① Climb power decoupled from drawn leg size (normal/small legs climb stairs effortlessly!)
+  const CLIMB_CONFIG = {
+    stepHeightPx: 14,       // Step height tuned to normal-size legs (14px x 2 steps)
+    wallHeightPx: 44,       // Toy wall height tuned for fair climbing
+    legClimbReachPx: 54,    // Reach distance for legs/hook stair climbing (independent of leg size!)
+    legClimbTorqueY: -3.8,  // Upward climb lift when legs/hook engage a step
+    legClimbForwardX: 2.1,  // Forward push when legs/hook climb over a step
+    wheelStepAssistY: -2.7, // Gentle climb assist so normal/small wheels & polygons also clear stairs
+    climbCooldownSec: 0.24, // Smooth rhythmic step-by-step climbing cadence
+  };
+
+  // ② Character visibility config: character ALWAYS renders ON TOP with crisp outline; legs semi-transparent behind!
+  const LEG_RENDER_CONFIG = {
+    charAlwaysOnTop: true,  // Character sprite ALWAYS renders above drawn legs/wheels
+    legAlpha: 0.72,         // Drawn leg/wheel opacity so character & background stay crystal clear
+    legBackAlpha: 0.56,     // Back leg opacity for natural depth
+    rivalLegAlpha: 0.72,    // Rival leg opacity behind rival sprite
+    charOutlineWidth: 3.2,  // Crisp sticker outline thickness around character sprite
+    charOutlineColor: "rgba(255, 255, 255, 0.96)",
+    charShadowColor: "rgba(15, 23, 42, 0.28)",
+    charShadowBlur: 6,
   };
 
   // ===== ② CHARACTER STRAIN ("끙끙 상태") CONFIG =====
@@ -459,7 +482,7 @@
       groundBody: "#059669",
       rivalSpeed: 90,
       obstacles: [
-        { type: "step",   x: 920,  w: 68,  h: 18, steps: 2 },
+        { type: "step",   x: 920,  w: 68,  h: CLIMB_CONFIG.stepHeightPx, steps: 2 },
         { type: "ice",    x: 1840, w: 360, h: 14 },
         { type: "slope",  x: 2740, w: 340, rise: 78, flatAfter: 260 },
         { type: "bounce", x: 3960, w: 88,  h: 18 },
@@ -478,7 +501,7 @@
       obstacles: [
         { type: "sticky", x: 1020, w: 280, h: 14 },
         { type: "wind",   x: 2220, w: 360, h: 150, forceX: -0.0028 },
-        { type: "wall",   x: 3420, w: 46,  h: 50 },
+        { type: "wall",   x: 3420, w: 46,  h: CLIMB_CONFIG.wallHeightPx },
         { type: "moving", x: 4580, w: 130, h: 20, axis: "y", range: 26, speedHz: 0.45 },
       ],
       stars: [[520, 255], [1040, 235], [2240, 230], [3420, 185], [4580, 185], [5280, 245]],
@@ -497,7 +520,7 @@
         { type: "sticky", x: 1960, w: 270, h: 14 },
         { type: "wind",   x: 3020, w: 340, h: 150, forceX: -0.0030 },
         { type: "moving", x: 4080, w: 130, h: 20, axis: "x", range: 56, speedHz: 0.42 },
-        { type: "wall",   x: 5040, w: 48,  h: 52 },
+        { type: "wall",   x: 5040, w: 48,  h: CLIMB_CONFIG.wallHeightPx + 2 },
         { type: "bounce", x: 5620, w: 90,  h: 18 },
       ],
       stars: [[480, 255], [960, 215], [1980, 235], [3020, 225], [4080, 210], [5040, 180], [5680, 145], [6080, 245]],
@@ -556,16 +579,20 @@
         if (ob.type === "step") {
           const count = ob.steps || 2;
           const stepW = ob.w || 64;
-          const stepH = ob.h || 24;
+          const stepH = ob.h || CLIMB_CONFIG.stepHeightPx;
           for (let i = 0; i < count; i += 1) {
             const h = stepH * (i + 1);
-            addBox(world, ob.x + i * (stepW - 4), yFloor - h / 2, stepW, h, OBSTACLE_CONFIG.step.fill, OBSTACLE_CONFIG.step.stroke, "stairs");
+            const sx = ob.x + i * (stepW - 4);
+            const sy = yFloor - h / 2;
+            addBox(world, sx, sy, stepW, h, OBSTACLE_CONFIG.step.fill, OBSTACLE_CONFIG.step.stroke, "stairs");
+            items.steps.push({ x: sx, y: sy, w: stepW, h, topY: yFloor - h, tag: "stairs" });
           }
           items.zones.push({ x1: ob.x - 60, x2: ob.x + count * stepW + 40, type: "stairs" });
         } else if (ob.type === "wall") {
           const w = ob.w || 46;
-          const h = ob.h || 54;
+          const h = ob.h || CLIMB_CONFIG.wallHeightPx;
           addBox(world, ob.x, yFloor - h / 2, w, h, OBSTACLE_CONFIG.wall.fill, OBSTACLE_CONFIG.wall.stroke, "wallBlock");
+          items.steps.push({ x: ob.x, y: yFloor - h / 2, w, h, topY: yFloor - h, tag: "wallBlock" });
           items.zones.push({ x1: ob.x - 90, x2: ob.x + 60, type: "wall" });
         } else if (ob.type === "ice") {
           const w = ob.w || 280;
@@ -858,6 +885,8 @@
   let activeStickyFloorY = 320;
   let hazardSfxCooldown = 0;
   let iceSlipPhase = 0;
+  let climbAssistCooldown = 0;
+  let climbAssistCount = 0;
   let speechBubble = { text: "", timer: 0 };
 
   let courseItems = { stars: [], trampolines: [], boosters: [], ceilings: [], zones: [] };
@@ -1695,7 +1724,7 @@
     staticVisuals = [];
     seesawBodies = [];
     movingBlocks = [];
-    courseItems = { stars: [], trampolines: [], boosters: [], ceilings: [], zones: [], ices: [], stickies: [], winds: [], gaps: [] };
+    courseItems = { stars: [], trampolines: [], boosters: [], ceilings: [], zones: [], ices: [], stickies: [], winds: [], gaps: [], steps: [] };
     particles = [];
 
     // Left start wall so player never rolls off backward
@@ -1776,6 +1805,8 @@
     activeStickyFloorY = 320;
     hazardSfxCooldown = 0;
     iceSlipPhase = 0;
+    climbAssistCooldown = 0;
+    climbAssistCount = 0;
     speechBubble = { text: "", timer: 0 };
     camX = 0;
     camY = 0;
@@ -2083,6 +2114,41 @@
           }
           if (chassis.velocity.x < effSpeed) {
             Body.applyForce(chassis, chassis.position, { x: mCfg.traction * turboMult * stickySpeedMult * timeScale, y: 0 });
+          }
+        }
+      }
+
+      // ① Size-Independent Stair/Step Climbing Assist (decouples climbing power from drawn leg size!)
+      if (climbAssistCooldown > 0) climbAssistCooldown = Math.max(0, climbAssistCooldown - effDt);
+      if (!editingMidRace && !stickyActive && climbAssistCooldown <= 0 && currentMode !== "spring") {
+        const reach = CLIMB_CONFIG.legClimbReachPx;
+        for (const sb of (courseItems.steps || [])) {
+          const frontEdgeX = sb.x - sb.w * 0.5;
+          const distToFront = frontEdgeX - chassis.position.x;
+          const isClimbingTarget = distToFront > -34 && distToFront < reach + 8 && chassis.position.y > sb.topY - 48;
+          if (isClimbingTarget && chassis.velocity.x < 1.35) {
+            if (currentMode === "legs") {
+              climbAssistCooldown = CLIMB_CONFIG.climbCooldownSec;
+              climbAssistCount += 1;
+              launchGraceTimer = Math.max(launchGraceTimer, 0.28);
+              Body.setVelocity(chassis, {
+                x: Math.max(chassis.velocity.x, CLIMB_CONFIG.legClimbForwardX),
+                y: Math.min(chassis.velocity.y, CLIMB_CONFIG.legClimbTorqueY),
+              });
+              if (legA) Body.setVelocity(legA, { x: CLIMB_CONFIG.legClimbForwardX, y: CLIMB_CONFIG.legClimbTorqueY * 0.85 });
+              if (legB) Body.setVelocity(legB, { x: CLIMB_CONFIG.legClimbForwardX, y: CLIMB_CONFIG.legClimbTorqueY * 0.85 });
+              sfxStep();
+              break;
+            } else if (sb.tag === "stairs" && chassis.velocity.x < 0.95) {
+              climbAssistCooldown = CLIMB_CONFIG.climbCooldownSec * 1.25;
+              climbAssistCount += 1;
+              launchGraceTimer = Math.max(launchGraceTimer, 0.22);
+              Body.setVelocity(chassis, {
+                x: Math.max(chassis.velocity.x, 1.7),
+                y: Math.min(chassis.velocity.y, CLIMB_CONFIG.wheelStepAssistY),
+              });
+              break;
+            }
           }
         }
       }
@@ -3325,7 +3391,7 @@
       rctx.restore();
     }
 
-    // Draw ALL 3 Rival Dragon Brothers (each with its own STRICTLY DISTINCT leg shape!)
+    // Draw ALL 3 Rival Dragon Brothers (semi-transparent legs BEHIND, dragon sprite ALWAYS ON TOP!)
     if (raceStarted) {
       for (let i = rivals.length - 1; i >= 0; i -= 1) {
         const r = rivals[i];
@@ -3335,11 +3401,9 @@
         const rModeCfg = MODE_CONFIG[r.mode] || MODE_CONFIG.wheel;
         const rChar = CHARS[r.id];
         const rImg = charImages[r.id];
-        // Draw rival dragon + its bold distinct leg shape
-        if (rImg && rImg.complete) {
-          rctx.drawImage(rImg, -26, -34, 52, 52);
-        }
+        // Rival legs BEHIND body (semi-transparent so dragon stays clear!)
         rctx.save();
+        rctx.globalAlpha = r.alpha * LEG_RENDER_CONFIG.rivalLegAlpha;
         rctx.translate(0, 10);
         rctx.scale(0.68, 0.68);
         if (r.mode === "wheel") {
@@ -3354,6 +3418,10 @@
           drawLegPolyline(rctx, r.chaosPts || RIVAL_CONFIG.chaosShape, r.angle, rModeCfg.color, "#334155", 9);
         }
         rctx.restore();
+        // Rival dragon sprite ON TOP
+        if (rImg && rImg.complete) {
+          rctx.drawImage(rImg, -26, -34, 52, 52);
+        }
         rctx.fillStyle = rModeCfg.color;
         rctx.font = "900 10px sans-serif";
         rctx.textAlign = "center";
@@ -3363,14 +3431,15 @@
       }
     }
 
-    // Classic Draw Climber natural 3-layer order: Back Leg -> Kkoryong (+ 끙끙 flush) -> Front Rotating Leg/Wheel!
+    // ② STRICT VISIBILITY Z-ORDER: Semi-transparent legs BEHIND -> Character ALWAYS ON TOP with crisp sticker outline!
     const hubX = chassis.position.x;
     const hubY = chassis.position.y + currentHubOffsetY;
     const modeColor = (MODE_CONFIG[currentMode] || MODE_CONFIG.chaos).color;
 
-    // Layer 1 (Back): Leg B
+    // Layer 1 (Back): Leg B (semi-transparent behind body)
     if (legB && legBStrokes.length) {
       rctx.save();
+      rctx.globalAlpha = LEG_RENDER_CONFIG.legBackAlpha;
       rctx.translate(hubX, hubY);
       const backAng = (currentMode === "legs" || legBSplitMode) ? legB.angle : legB.angle + Math.PI;
       for (const s of legBStrokes) {
@@ -3379,7 +3448,48 @@
       rctx.restore();
     }
 
-    // Layer 2 (Middle): Official Kkoryong Character + ② Crimson Strain Reaction!
+    // Layer 2 (Behind Character): Leg A / Drawn Wheel / Polygon / Spring (semi-transparent — NEVER hides character!)
+    if (legA && legAStrokes.length) {
+      rctx.save();
+      rctx.globalAlpha = LEG_RENDER_CONFIG.legAlpha;
+      rctx.translate(hubX, hubY);
+      if (currentMode === "wheel") {
+        // Render ONLY the player's actual drawn wheel shape (NO fake perfect-circle overlay!)
+        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, modeColor, "#1e1b4b", 10);
+      } else if (currentMode === "spring") {
+        rctx.scale(1 + springSquash * 0.65, 1 - springSquash * 0.65);
+        for (const s of legAStrokes) drawLegPolyline(rctx, s, 0, modeColor, "#1e1b4b", 10);
+      } else {
+        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, CHARS[playerCharId].legColor, "#1e1b4b", 10);
+      }
+      // Subtle center axle bolt behind hips
+      rctx.fillStyle = "#fde047";
+      rctx.strokeStyle = "#1e1b4b";
+      rctx.lineWidth = 2;
+      rctx.beginPath();
+      rctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.stroke();
+      rctx.restore();
+    }
+
+    // Visual gooey honey strands stretching from sticky puddle up onto stuck wheel/legs!
+    if (raceStarted && !raceFinished && activeHazard === "sticky" && currentMode !== "spring" && turboActiveSec <= 0) {
+      rctx.save();
+      rctx.strokeStyle = "rgba(245, 158, 11, 0.9)";
+      rctx.lineWidth = 4.5;
+      rctx.lineCap = "round";
+      const wob = Math.sin(performance.now() * 0.012) * 5;
+      for (const ox of [-18, -4, 10, 22]) {
+        rctx.beginPath();
+        rctx.moveTo(hubX + ox * 0.9, activeStickyFloorY - 2);
+        rctx.quadraticCurveTo(hubX + ox + wob, (activeStickyFloorY + hubY) * 0.5, hubX + ox * 0.65, hubY + 14);
+        rctx.stroke();
+      }
+      rctx.restore();
+    }
+
+    // Layer 3 (ALWAYS TOP — 100% VISIBLE EVEN OVER GIANT LEGS!): Official Dragon Brother + Crisp White Sticker Outline + 끙끙!
     rctx.save();
     const shiverX = strainIntensity > 0.02
       ? Math.sin(performance.now() * 0.001 * STRAIN_CONFIG.shakeFreqHz * Math.PI * 2) * STRAIN_CONFIG.shakeAmpPx * strainIntensity
@@ -3393,9 +3503,27 @@
       rctx.scale(1 + springSquash * 0.4, 1 - springSquash * 0.4);
     }
 
-    // Official Dragon Brother PNG (with UNMISTAKABLE comic crimson flush + rosy cheeks + heat halo when straining!)
     const pImg = charImages[playerCharId];
     if (pImg && pImg.complete) {
+      // Crisp white sticker silhouette outline + contrast shadow so character pops over ANY drawn leg/wheel!
+      const ow = LEG_RENDER_CONFIG.charOutlineWidth;
+      if (ow > 0) {
+        tctx.clearRect(0, 0, 96, 96);
+        tctx.globalCompositeOperation = "source-over";
+        tctx.drawImage(pImg, 0, 0, 96, 96);
+        tctx.globalCompositeOperation = "source-atop";
+        tctx.fillStyle = LEG_RENDER_CONFIG.charOutlineColor;
+        tctx.fillRect(0, 0, 96, 96);
+        tctx.globalCompositeOperation = "source-over";
+        rctx.save();
+        rctx.shadowColor = LEG_RENDER_CONFIG.charShadowColor;
+        rctx.shadowBlur = LEG_RENDER_CONFIG.charShadowBlur;
+        for (const [ox, oy] of [[-ow, 0], [ow, 0], [0, -ow], [0, ow], [-ow * 0.7, -ow * 0.7], [ow * 0.7, ow * 0.7]]) {
+          rctx.drawImage(tintCanvas, -33 + ox, -44 + oy, 66, 66);
+        }
+        rctx.restore();
+      }
+
       if (strainIntensity > 0.03) {
         const blushAlpha = STRAIN_CONFIG.minBlushAlpha + (STRAIN_CONFIG.maxBlushAlpha - STRAIN_CONFIG.minBlushAlpha) * strainIntensity;
         // Pulsing crimson heat aura behind character head
@@ -3436,46 +3564,6 @@
       }
     }
     rctx.restore();
-
-    // Layer 3 (Front — natural Draw Climber bold spin around center axle!): Leg A / Drawn Wheel / Spring + Golden Axle Bolt
-    if (legA && legAStrokes.length) {
-      rctx.save();
-      rctx.translate(hubX, hubY);
-      if (currentMode === "wheel") {
-        // Render ONLY the player's actual drawn wheel shape (NO fake perfect-circle overlay!)
-        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, modeColor, "#1e1b4b", 10);
-      } else if (currentMode === "spring") {
-        rctx.scale(1 + springSquash * 0.65, 1 - springSquash * 0.65);
-        for (const s of legAStrokes) drawLegPolyline(rctx, s, 0, modeColor, "#1e1b4b", 10);
-      } else {
-        for (const s of legAStrokes) drawLegPolyline(rctx, s, legA.angle, CHARS[playerCharId].legColor, "#1e1b4b", 10);
-      }
-      // Glowing golden center axle bolt
-      rctx.fillStyle = "#fde047";
-      rctx.strokeStyle = "#1e1b4b";
-      rctx.lineWidth = 2.2;
-      rctx.beginPath();
-      rctx.arc(0, 0, 6.5, 0, Math.PI * 2);
-      rctx.fill();
-      rctx.stroke();
-      rctx.restore();
-    }
-
-    // Visual gooey honey strands stretching from sticky puddle up onto stuck wheel/legs!
-    if (raceStarted && !raceFinished && activeHazard === "sticky" && currentMode !== "spring" && turboActiveSec <= 0) {
-      rctx.save();
-      rctx.strokeStyle = "rgba(245, 158, 11, 0.9)";
-      rctx.lineWidth = 4.5;
-      rctx.lineCap = "round";
-      const wob = Math.sin(performance.now() * 0.012) * 5;
-      for (const ox of [-18, -4, 10, 22]) {
-        rctx.beginPath();
-        rctx.moveTo(hubX + ox * 0.9, activeStickyFloorY - 2);
-        rctx.quadraticCurveTo(hubX + ox + wob, (activeStickyFloorY + hubY) * 0.5, hubX + ox * 0.65, hubY + 14);
-        rctx.stroke();
-      }
-      rctx.restore();
-    }
 
     // Comic speech bubble (shows "끙끙…!" when straining, or contextual obstacle hint)
     const bubbleText = isStraining
@@ -3796,6 +3884,8 @@
     modes: MODE_CONFIG,
     rival: RIVAL_CONFIG,
     legZone: LEG_ZONE_CONFIG,
+    climb: CLIMB_CONFIG,
+    legRender: LEG_RENDER_CONFIG,
     strain: STRAIN_CONFIG,
     obstacles: OBSTACLE_CONFIG,
     courses: COURSE_DATA,
@@ -3870,6 +3960,7 @@
         isBehind,
         finalSpurtActive,
         activeHazard,
+        climbAssistCount,
         lang,
       };
     },
