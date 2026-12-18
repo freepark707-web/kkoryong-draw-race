@@ -378,9 +378,34 @@ html, body {
   transition: aspect-ratio 0.25s ease, box-shadow 0.25s ease;
 }
 
-/* Full-Immersion Racing Mode: draw pad disappears, race stage expands big & bold with 1:1 crisp aspect ratio! */
+/* Full-Immersion Racing Mode: draw pad disappears, race stage expands HUGE to fill the entire viewport! */
 .arcade-shell.is-racing {
-  max-width: 860px;
+  width: min(1080px, 100%);
+  height: 100dvh;
+  max-height: 100dvh;
+  padding-bottom: 10px;
+}
+
+.arcade-shell.is-racing .top-bar {
+  padding: 5px 10px;
+}
+
+.arcade-shell.is-racing .brand img {
+  width: 30px;
+  height: 30px;
+}
+
+.arcade-shell.is-racing .brand-text small {
+  display: none;
+}
+
+.arcade-shell.is-racing .race-hud {
+  padding: 5px 10px;
+  gap: 4px;
+}
+
+.arcade-shell.is-racing .course-tabs {
+  display: none;
 }
 
 .arcade-shell.is-racing .control-deck {
@@ -388,9 +413,11 @@ html, body {
 }
 
 .arcade-shell.is-racing .stage-wrap {
-  aspect-ratio: 3 / 2;
+  flex: 1 1 auto;
+  min-height: 340px;
+  aspect-ratio: auto;
   width: 100%;
-  box-shadow: 0 14px 34px rgba(39, 31, 62, 0.18);
+  box-shadow: 0 14px 36px rgba(39, 31, 62, 0.22);
 }
 
 .race-bar {

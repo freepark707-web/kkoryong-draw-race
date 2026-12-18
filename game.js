@@ -442,6 +442,19 @@
     charShadowBlur: 6,
   };
 
+  // ③ Cinema Camera Zoom & Full-Viewport Stage Config (stage expands BIG when draw pad hides during race!)
+  const CAMERA_CONFIG = {
+    preRaceWorldW: 540,
+    preRaceWorldH: 360,
+    racingMinWorldW: 255,     // Narrow mobile portrait sees ~255 world units -> Kkoryong ~2.1x BIGGER!
+    racingMinWorldH: 265,     // Widescreen desktop sees ~265 world units tall -> Kkoryong ~1.9x BIGGER!
+    racingMaxZoom: 2.1,       // Crisp cap so character & obstacles stay razor-sharp
+    playerAnchorXRatio: 0.30, // Keep player left-of-center so 70% ahead shows obstacles & rivals
+    playerAnchorYRatio: 0.64, // Desktop widescreen framing
+    portraitAnchorYRatio: 0.74, // Mobile portrait framing (rich sky/rainbow above + sleek ground band below)
+    zoomLerp: 0.14,
+  };
+
   // ===== ② CHARACTER STRAIN ("끙끙 상태") CONFIG =====
   const STRAIN_CONFIG = {
     triggerSec: 0.45,      // Blocked/slow duration before entering 끙끙 state
@@ -898,7 +911,42 @@
   let playerFinishTime = null;
   let camX = 0;
   let camY = 0;
+  let stageW = 540;
+  let stageH = 360;
+  let stageDpr = 1;
+  let currentZoom = 1;
   let shakeTime = 0;
+
+  function getTargetCameraZoom() {
+    if (!raceStarted) {
+      return Math.max(0.55, Math.min(stageW / CAMERA_CONFIG.preRaceWorldW, stageH / CAMERA_CONFIG.preRaceWorldH));
+    }
+    const maxZoomW = stageW / CAMERA_CONFIG.racingMinWorldW;
+    const maxZoomH = stageH / CAMERA_CONFIG.racingMinWorldH;
+    return Math.max(0.75, Math.min(maxZoomW, maxZoomH, CAMERA_CONFIG.racingMaxZoom));
+  }
+
+  function syncStageCanvasSize() {
+    if (!raceCanvas) return;
+    const w = Math.max(240, Math.round(raceCanvas.clientWidth || 540));
+    const h = Math.max(180, Math.round(raceCanvas.clientHeight || 360));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const backingW = Math.round(w * dpr);
+    const backingH = Math.round(h * dpr);
+    stageW = w;
+    stageH = h;
+    stageDpr = dpr;
+    if (raceCanvas.width !== backingW || raceCanvas.height !== backingH) {
+      raceCanvas.width = backingW;
+      raceCanvas.height = backingH;
+    }
+    if (winFxCanvas && (winFxCanvas.width !== backingW || winFxCanvas.height !== backingH)) {
+      winFxCanvas.width = backingW;
+      winFxCanvas.height = backingH;
+    }
+    if (currentZoom <= 0) currentZoom = getTargetCameraZoom();
+  }
+  window.addEventListener("resize", syncStageCanvasSize);
 
   // Drawing pad state (supports multiple strokes before tapping Go/Transform!)
   let isDrawing = false;
@@ -1064,6 +1112,7 @@
 
   function updateTurboUI() {
     if (appEl) appEl.classList.toggle("is-racing", raceStarted);
+    syncStageCanvasSize();
     if (!turboDock || !turboBarFill || !btnTurbo || !turboBtnLbl) return;
     const racing = raceStarted && !raceFinished;
     if (padActionsDraw) padActionsDraw.hidden = racing;
@@ -1808,6 +1857,9 @@
     climbAssistCooldown = 0;
     climbAssistCount = 0;
     speechBubble = { text: "", timer: 0 };
+    if (appEl) appEl.classList.remove("is-racing");
+    syncStageCanvasSize();
+    currentZoom = getTargetCameraZoom();
     camX = 0;
     camY = 0;
     shakeTime = 0;
@@ -2453,10 +2505,16 @@
     }
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dtSec);
 
-    // Smooth camera tracking (keeps Kkoryong & terrain always nicely framed!)
-    const targetCamX = Math.max(-20, chassis.position.x - 165);
-    const targetCamY = Math.max(-140, Math.min(55, chassis.position.y - 195));
-    camX += (targetCamX - camX) * 0.14;
+    // Smooth Cinema Camera Zoom & Tracking (character BIG & crystal clear on both mobile & desktop!)
+    syncStageCanvasSize();
+    const targetZoom = getTargetCameraZoom();
+    currentZoom += (targetZoom - currentZoom) * CAMERA_CONFIG.zoomLerp;
+    const viewWorldW = stageW / currentZoom;
+    const viewWorldH = stageH / currentZoom;
+    const anchorYRatio = stageH > stageW * 1.15 ? CAMERA_CONFIG.portraitAnchorYRatio : CAMERA_CONFIG.playerAnchorYRatio;
+    const targetCamX = Math.max(-20, chassis.position.x - viewWorldW * CAMERA_CONFIG.playerAnchorXRatio);
+    const targetCamY = Math.max(-240, Math.min(85, chassis.position.y - viewWorldH * anchorYRatio));
+    camX += (targetCamX - camX) * 0.16;
     camY += (targetCamY - camY) * 0.22;
 
     // Update 4-Dragon HUD progress bar, Live 1st~4th Standings Bar, Overtake Drama & Final Spurt!
@@ -2560,8 +2618,8 @@
         if (winFireworkTimer <= 0) {
           winFireworkTimer = winOverlayShown ? 0.72 : 0.36;
           spawnWinFirework(
-            80 + Math.random() * (raceCanvas.width - 160),
-            48 + Math.random() * 145
+            Math.min(80, stageW * 0.15) + Math.random() * Math.max(120, stageW - 160),
+            48 + Math.random() * Math.min(180, stageH * 0.38)
           );
           if (winOverlayShown && Math.random() < 0.55) sfxFirework(0);
         }
@@ -2587,7 +2645,7 @@
         c.vy += c.g * dtSec * 60;
         c.vx *= c.drag;
         c.rot += c.vrot * dtSec * 60;
-        if (c.life <= 0 || c.y > raceCanvas.height + 30) {
+        if (c.life <= 0 || c.y > stageH + 30) {
           winConfetti.splice(i, 1);
         }
       }
@@ -2634,7 +2692,7 @@
     for (let i = 0; i < count; i += 1) {
       winConfetti.push({
         kind: i % 6 === 0 ? "star" : "ribbon",
-        x: Math.random() * raceCanvas.width,
+        x: Math.random() * stageW,
         y: -15 - Math.random() * 140,
         vx: (Math.random() - 0.5) * 2.4,
         vy: 1.4 + Math.random() * 2.6,
@@ -2715,8 +2773,8 @@
       shakeTime = 0.34;
       spawnParticles(chassis.position.x, chassis.position.y - 24, "#fde047", 55);
       spawnWinConfettiShower(95);
-      spawnWinFirework(raceCanvas.width * 0.25, 95);
-      spawnWinFirework(raceCanvas.width * 0.75, 85);
+      spawnWinFirework(stageW * 0.25, 95);
+      spawnWinFirework(stageW * 0.75, 85);
       sfxWin();
       speakVoice("win");
     } else {
@@ -2805,8 +2863,9 @@
     ctx.restore();
   }
 
-  function renderRichBackground(W, H, course) {
+  function renderRichBackground(W, H, course, horizonY = H) {
     const nowSec = performance.now() * 0.001;
+    const baseY = Math.max(H * 0.56, Math.min(H, horizonY));
     // 1) Rich multi-stop sky gradient
     const sky = rctx.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, course.skyTop);
@@ -2839,26 +2898,28 @@
       rctx.arc(sunX, sunY, 22, 0, Math.PI * 2);
       rctx.fill();
 
-      // Giant soft 6-band pastel rainbow arch (slow parallax)
+      // Giant soft 6-band pastel rainbow arch (slow parallax, anchored cleanly to horizon!)
       const rbX = ((270 - camX * 0.06) % (W + 460) + (W + 460)) % (W + 460) - 180;
       const rbColors = ["#fda4af", "#fdba74", "#fde047", "#86efac", "#7dd3fc", "#c4b5fd"];
+      const rbRadius = Math.max(210, Math.min(340, baseY * 0.72));
       rctx.save();
       rctx.globalAlpha = 0.42;
       rbColors.forEach((col, idx) => {
         rctx.strokeStyle = col;
         rctx.lineWidth = 10;
         rctx.beginPath();
-        rctx.arc(rbX, H - 18, 220 - idx * 10, Math.PI, 0);
+        rctx.arc(rbX, baseY - 12, rbRadius - idx * 10, Math.PI, 0);
         rctx.stroke();
       });
       rctx.restore();
 
       // Floating colorful hot-air balloons
       const balloonCols = ["#f43f5e", "#f59e0b", "#38bdf8", "#a855f7"];
-      for (let i = 0; i < 4; i += 1) {
+      const balloonCount = Math.max(4, Math.ceil(W / 200) + 1);
+      for (let i = 0; i < balloonCount; i += 1) {
         const bx = ((i * 210 + 90 - camX * 0.12) % (W + 240) + (W + 240)) % (W + 240) - 80;
         const by = 68 + (i % 2) * 38 + Math.sin(nowSec * 1.4 + i * 2) * 6;
-        rctx.fillStyle = balloonCols[i];
+        rctx.fillStyle = balloonCols[i % balloonCols.length];
         rctx.beginPath();
         rctx.arc(bx, by, 16, 0, Math.PI * 2);
         rctx.fill();
@@ -2878,9 +2939,10 @@
     } else if (course.id === "donut") {
       // Twinkling candy sprinkles in sky
       const sprCols = ["#f472b6", "#fbbf24", "#34d399", "#38bdf8", "#ffffff"];
-      for (let i = 0; i < 18; i += 1) {
+      const sprCount = Math.max(18, Math.ceil(W / 32));
+      for (let i = 0; i < sprCount; i += 1) {
         const sx = ((i * 93 - camX * 0.08) % (W + 60) + (W + 60)) % (W + 60) - 20;
-        const sy = 26 + ((i * 47) % 140);
+        const sy = 26 + ((i * 47) % Math.max(140, Math.round(baseY * 0.55)));
         rctx.save();
         rctx.translate(sx, sy);
         rctx.rotate(i * 0.8 + nowSec * 0.4);
@@ -2891,12 +2953,13 @@
       }
       // Floating pastel donuts in far sky
       const icingCols = ["#f472b6", "#fb923c", "#a78bfa"];
-      for (let i = 0; i < 3; i += 1) {
+      const donutCount = Math.max(3, Math.ceil(W / 240) + 1);
+      for (let i = 0; i < donutCount; i += 1) {
         const dx = ((i * 250 + 110 - camX * 0.1) % (W + 260) + (W + 260)) % (W + 260) - 80;
-        const dy = 74 + (i % 2) * 34 + Math.sin(nowSec * 1.3 + i) * 5;
+        const dy = 74 + (i % 2) * 38 + Math.sin(nowSec * 1.3 + i) * 5;
         rctx.fillStyle = "#f59e0b";
         rctx.beginPath(); rctx.arc(dx, dy, 22, 0, Math.PI * 2); rctx.fill();
-        rctx.fillStyle = icingCols[i];
+        rctx.fillStyle = icingCols[i % icingCols.length];
         rctx.beginPath(); rctx.arc(dx, dy, 18, 0, Math.PI * 2); rctx.fill();
         rctx.fillStyle = course.skyBot;
         rctx.beginPath(); rctx.arc(dx, dy, 7, 0, Math.PI * 2); rctx.fill();
@@ -2908,24 +2971,26 @@
       rctx.fillStyle = course.skyTop;
       rctx.beginPath(); rctx.arc(W - 67, 50, 19, 0, Math.PI * 2); rctx.fill();
 
-      for (let i = 0; i < 24; i += 1) {
+      const starCount = Math.max(24, Math.ceil(W / 24));
+      for (let i = 0; i < starCount; i += 1) {
         const sx = ((i * 89 - camX * 0.05) % (W + 40) + (W + 40)) % (W + 40) - 10;
-        const sy = 18 + ((i * 53) % 135);
+        const sy = 18 + ((i * 53) % Math.max(135, Math.round(baseY * 0.55)));
         const tw = 0.4 + 0.6 * Math.abs(Math.sin(nowSec * 2.2 + i));
         rctx.fillStyle = `rgba(254, 249, 195, ${tw.toFixed(2)})`;
         rctx.beginPath(); rctx.arc(sx, sy, 1.5 + (i % 3) * 0.8, 0, Math.PI * 2); rctx.fill();
       }
-      // Distant fairytale castles
-      for (let i = 0; i < 3; i += 1) {
+      // Distant fairytale castles anchored cleanly to horizon
+      const castleCount = Math.max(3, Math.ceil(W / 280) + 1);
+      for (let i = 0; i < castleCount; i += 1) {
         const cx = ((i * 290 + 130 - camX * 0.16) % (W + 320) + (W + 320)) % (W + 320) - 110;
         rctx.fillStyle = "rgba(109, 40, 217, 0.24)";
-        rctx.fillRect(cx - 28, H - 155, 56, 75);
-        rctx.fillRect(cx - 38, H - 180, 18, 100);
-        rctx.fillRect(cx + 20, H - 180, 18, 100);
-        rctx.fillRect(cx - 10, H - 205, 20, 125);
+        rctx.fillRect(cx - 28, baseY - 145, 56, 75);
+        rctx.fillRect(cx - 38, baseY - 170, 18, 100);
+        rctx.fillRect(cx + 20, baseY - 170, 18, 100);
+        rctx.fillRect(cx - 10, baseY - 195, 20, 125);
         rctx.fillStyle = "rgba(245, 158, 11, 0.45)";
         // Spire roofs
-        for (const [rx, ry, rw] of [[cx - 29, H - 180, 12], [cx + 29, H - 180, 12], [cx, H - 205, 14]]) {
+        for (const [rx, ry, rw] of [[cx - 29, baseY - 170, 12], [cx + 29, baseY - 170, 12], [cx, baseY - 195, 14]]) {
           rctx.beginPath();
           rctx.moveTo(rx - rw, ry);
           rctx.lineTo(rx, ry - 26);
@@ -2938,9 +3003,10 @@
 
     // 2) Fluffy multi-puff parallax clouds (all 3 courses)
     rctx.fillStyle = "rgba(255,255,255,0.82)";
-    for (let i = 0; i < 6; i += 1) {
+    const cloudCount = Math.max(6, Math.ceil((W + 240) / 195) + 1);
+    for (let i = 0; i < cloudCount; i += 1) {
       const cx = ((i * 195 - camX * 0.2) % (W + 240) + (W + 240)) % (W + 240) - 90;
-      const cy = 36 + (i % 3) * 34;
+      const cy = 36 + (i % 3) * 38;
       rctx.beginPath();
       rctx.arc(cx, cy, 19, 0, Math.PI * 2);
       rctx.arc(cx + 20, cy - 7, 25, 0, Math.PI * 2);
@@ -2948,19 +3014,21 @@
       rctx.fill();
     }
 
-    // 3) Back layered rolling hills (0.28x parallax) + themed hilltop landmarks (windmills / lollipops / towers!)
+    // 3) Back layered rolling hills (0.28x parallax) + themed hilltop landmarks anchored cleanly behind road!
     const backHillCol = course.id === "rainbow" ? "#86efac" : course.id === "donut" ? "#f9a8d4" : "#c4b5fd";
     const frontHillCol = course.id === "rainbow" ? "#4ade80" : course.id === "donut" ? "#f472b6" : "#a78bfa";
+    const hillSpan = W + 300;
+    const hillCount = Math.max(6, Math.ceil(hillSpan / 220) + 1);
     rctx.fillStyle = backHillCol;
-    for (let i = 0; i < 6; i += 1) {
-      const hx = ((i * 220 - camX * 0.28) % (W + 300) + (W + 300)) % (W + 300) - 110;
+    for (let i = 0; i < hillCount; i += 1) {
+      const hx = ((i * 220 - camX * 0.28) % hillSpan + hillSpan) % hillSpan - 110;
       rctx.beginPath();
-      rctx.arc(hx, H + 28, 138, Math.PI, 0);
+      rctx.arc(hx, baseY + 28, 138, Math.PI, 0);
       rctx.fill();
 
       // Cute landmark perched on every 2nd hill!
       if (i % 2 === 0) {
-        const ly = H - 106;
+        const ly = baseY - 106;
         if (course.id === "rainbow") {
           // Turning fairytale windmill!
           rctx.fillStyle = "#fef3c7";
@@ -3003,19 +3071,27 @@
     // 4) Mid foreground rolling hills (0.45x parallax)
     rctx.fillStyle = frontHillCol;
     rctx.globalAlpha = 0.55;
-    for (let i = 0; i < 6; i += 1) {
-      const hx = ((i * 210 + 95 - camX * 0.45) % (W + 280) + (W + 280)) % (W + 280) - 100;
+    const frontSpan = W + 280;
+    const frontCount = Math.max(6, Math.ceil(frontSpan / 210) + 1);
+    for (let i = 0; i < frontCount; i += 1) {
+      const hx = ((i * 210 + 95 - camX * 0.45) % frontSpan + frontSpan) % frontSpan - 100;
       rctx.beginPath();
-      rctx.arc(hx, H + 52, 118, Math.PI, 0);
+      rctx.arc(hx, baseY + 52, 118, Math.PI, 0);
       rctx.fill();
+    }
+    // Fill solid meadow band below hills so tall portrait screens never have a white gap behind slopes
+    if (baseY + 24 < H) {
+      rctx.globalAlpha = 0.45;
+      rctx.fillStyle = backHillCol;
+      rctx.fillRect(0, baseY + 18, W, H - baseY);
     }
     rctx.restore();
   }
 
-  function renderTrackScenery(course) {
+  function renderTrackScenery(course, viewWorldW = 540) {
     // Rich world-space trackside props: festival bunting, trees/mushrooms/candies/crystals & distance mileposts!
     const visStart = Math.max(0, Math.floor((camX - 180) / 260) * 260);
-    const visEnd = Math.min(course.finishX - 140, camX + raceCanvas.width + 220);
+    const visEnd = Math.min(course.finishX - 140, camX + viewWorldW + 220);
 
     // 1) Festive colorful triangle bunting garland strung behind the track!
     const flagCols = ["#f43f5e", "#f59e0b", "#fde047", "#34d399", "#38bdf8", "#a855f7"];
@@ -3108,30 +3184,39 @@
   }
 
   function renderRace() {
-    const W = raceCanvas.width;
-    const H = raceCanvas.height;
+    syncStageCanvasSize();
+    const W = stageW;
+    const H = stageH;
     const course = COURSES[courseIdx];
 
-    // Lush 3-Theme Storybook Multi-Layer Parallax Background!
-    renderRichBackground(W, H, course);
+    rctx.setTransform(stageDpr, 0, 0, stageDpr, 0, 0);
 
-    // World camera transform (with dramatic 1st-place celebration zoom-in!)
+    const activeZoom = currentZoom > 0 ? currentZoom : getTargetCameraZoom();
+    const winZoomMult = (raceFinished && playerWon) ? (1 + Math.min(0.16, winCeremonySec * 0.22)) : 1;
+    const totalZoom = activeZoom * winZoomMult;
+    const refFloorY = chassis ? sampleTerrainY(chassis.position.x) : 300;
+    const horizonY = (refFloorY - camY) * activeZoom + 20;
+
+    // Lush 3-Theme Storybook Multi-Layer Parallax Background!
+    renderRichBackground(W, H, course, horizonY);
+
+    // World camera transform (expanded Retina cinema zoom + 1st-place celebration zoom-in!)
     rctx.save();
     let sx = 0, sy = 0;
     if (shakeTime > 0) {
       sx = (Math.random() - 0.5) * 11;
       sy = (Math.random() - 0.5) * 11;
     }
-    if (raceFinished && playerWon) {
-      const zoom = 1 + Math.min(0.16, winCeremonySec * 0.22);
+    if (winZoomMult > 1.001) {
       rctx.translate(W / 2, H / 2);
-      rctx.scale(zoom, zoom);
+      rctx.scale(winZoomMult, winZoomMult);
       rctx.translate(-W / 2, -H / 2);
     }
-    rctx.translate(-camX + sx, -camY + sy);
+    rctx.scale(activeZoom, activeZoom);
+    rctx.translate(-camX + sx / activeZoom, -camY + sy / activeZoom);
 
     // Trackside festival garlands, themed trees/candies/crystals & progress mileposts!
-    renderTrackScenery(course);
+    renderTrackScenery(course, W / totalZoom);
 
     // Draw Finish Gate (Checkered Banner + Snappable Red/Gold Finish Tape!)
     const fx = course.finishX;
@@ -3178,8 +3263,8 @@
         rctx.beginPath();
         rctx.moveTo(v.x1, v.y1);
         rctx.lineTo(v.x2, v.y2);
-        rctx.lineTo(v.x2, v.y2 + 260);
-        rctx.lineTo(v.x1, v.y1 + 260);
+        rctx.lineTo(v.x2, v.y2 + 720);
+        rctx.lineTo(v.x1, v.y1 + 720);
         rctx.closePath();
         rctx.fill();
         // Top grass/frosting stripe
@@ -3671,7 +3756,8 @@
 
       // Keep fireworks & confetti raining behind the Victory Card modal too!
       if (fxctx && winOverlayShown) {
-        fxctx.clearRect(0, 0, winFxCanvas.width, winFxCanvas.height);
+        fxctx.setTransform(stageDpr, 0, 0, stageDpr, 0, 0);
+        fxctx.clearRect(0, 0, stageW, stageH);
         renderWinConfetti(fxctx);
       }
     }
@@ -3886,6 +3972,7 @@
     legZone: LEG_ZONE_CONFIG,
     climb: CLIMB_CONFIG,
     legRender: LEG_RENDER_CONFIG,
+    camera: CAMERA_CONFIG,
     strain: STRAIN_CONFIG,
     obstacles: OBSTACLE_CONFIG,
     courses: COURSE_DATA,
@@ -3961,6 +4048,12 @@
         finalSpurtActive,
         activeHazard,
         climbAssistCount,
+        stageSize: {
+          w: stageW,
+          h: stageH,
+          zoom: Number((currentZoom || 1).toFixed(2)),
+          charRenderPx: Math.round(66 * (currentZoom || 1)),
+        },
         lang,
       };
     },
