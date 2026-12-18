@@ -385,14 +385,14 @@
     legsShape: [
       { x: -24, y: 30 }, { x: -10, y: 0 }, { x: 10, y: 0 }, { x: 24, y: 30 },
     ],
-    // 🔥 V19 Tight Pack-Racing Rubber-Banding: keeps 1~2 AI rivals thrillingly close in view (Ghost unaffected!)
+    // 🔥 V23 Competitive Pack-Racing + Fair Sprint: keeps pack thrillingly close, NEVER throws 1st place for free!
     packRacing: {
       enabled: true,
-      catchUpGapPx: 190,     // Rivals >190px behind smoothly accelerate to stay visible & pressure player
-      maxCatchUpMult: 1.52,
-      easeAheadGapPx: 210,   // Rivals >210px ahead smoothly ease slightly so player can catch & overtake them
-      minEaseMult: 0.72,
-      disableFinalPct: 0.90, // Pure fair sprint in the final 10% to finish line
+      catchUpGapPx: 170,     // Rivals >170px behind push hard to keep race neck-and-neck
+      maxCatchUpMult: 1.56,
+      easeAheadGapPx: 420,   // Leading rival only eases slightly if way ahead (>420px), still beats lazy player!
+      minEaseMult: 0.90,
+      disableFinalPct: 0.80, // Pure fair no-mercy sprint in the final 20% to finish line!
     },
   };
 
@@ -707,89 +707,119 @@
     speedLineMinVx: 2.35,        // Trigger comic speed lines during downhill wheel / turbo / rocket
   };
 
-  // Declarative course definitions (Course 1 uses 3-segment real-elevation data; Courses 2 & 3 untouched!)
+  // Declarative course definitions (V23: Grand Long 2.5D Multi-Biome Tracks, ZERO Cliff Traps, Competitive Rivals!)
   const COURSE_DATA = [
     {
       id: "rainbow",
-      finishX: 3900,
+      finishX: 7800,
       floorY: 340,
       skyTop: "#7dd3fc",
       skyBot: "#fef9c3",
       groundTop: "#34d399",
       groundBody: "#059669",
-      rivalSpeed: 90,
-      startFlatLength: 380,
+      rivalSpeed: 120,
+      startFlatLength: 500,
       segments: [
         {
-          id: "seg-uphill",
+          id: "seg-uphill-1",
           type: "uphill",
-          length: 1180,     // x: 380 -> 1560
-          height: 220,      // Real elevation rise: y 340 -> 120!
+          length: 1280,     // x: 500 -> 1780
+          height: 210,      // Real 3D elevation rise: y 340 -> 130
           difficulty: 1.0,
-          labelKo: "⛰️ 오르막 (긴 다리!)",
-          labelVi: "⛰️ Lên dốc (Chân dài!)",
+          labelKo: "🪜 1차 오르막 (긴다리·6발!)",
+          labelVi: "🪜 Lên dốc 1 (Chân dài!)",
         },
         {
-          id: "seg-gap",
-          type: "gap",
-          length: 920,      // x: 1560 -> 2480 (approach deck + open cliff chasm + landing deck)
-          gapWidth: 165,    // True open cliff gap (spring clears; others fall & knockback!)
-          height: 150,      // Canyon drop depth below cliff lip
+          id: "seg-water-1",
+          type: "water",
+          length: 920,      // x: 1780 -> 2700 (Shimmering 3D Sky-Pool Swimming!)
           difficulty: 1.0,
-          labelKo: "🕳️ 절벽 틈 (스프링!)",
-          labelVi: "🕳️ Vực thẳm (Lò xo!)",
+          labelKo: "🌊 1차 물길 수영 (6발·긴다리!)",
+          labelVi: "🌊 Bơi sông 1 (6 chân!)",
         },
         {
-          id: "seg-downhill",
+          id: "seg-downhill-1",
           type: "downhill",
-          length: 1220,     // x: 2480 -> 3700
-          height: 240,      // Real elevation drop: y 120 -> 360!
+          length: 1320,     // x: 2700 -> 4020
+          height: 210,      // Real 3D boost coaster drop: y 130 -> 340
           difficulty: 1.0,
-          labelKo: "🎢 내리막 (바퀴 질주!)",
-          labelVi: "🎢 Xuống dốc (Bánh xe!)",
+          labelKo: "🎢 1차 부스트 내리막 (바퀴!)",
+          labelVi: "🎢 Xuống dốc 1 (Bánh xe!)",
+        },
+        {
+          id: "seg-uphill-2",
+          type: "uphill",
+          length: 1260,     // x: 4020 -> 5280
+          height: 230,      // Steep championship climb: y 340 -> 110
+          difficulty: 1.05,
+          labelKo: "🪜 2차 정상 오르막 (긴다리!)",
+          labelVi: "🪜 Lên dốc 2 (Chân dài!)",
+        },
+        {
+          id: "seg-water-2",
+          type: "water",
+          length: 900,      // x: 5280 -> 6180 (High-altitude sky river!)
+          difficulty: 1.05,
+          labelKo: "🌊 2차 급류 수영 (6발!)",
+          labelVi: "🌊 Bơi sông 2 (6 chân!)",
+        },
+        {
+          id: "seg-downhill-2",
+          type: "downhill",
+          length: 1320,     // x: 6180 -> 7500 (Final mega rollercoaster sprint!)
+          height: 230,      // Drop back to grand podium: y 110 -> 340
+          difficulty: 1.05,
+          labelKo: "🎢 파이널 내리막 (바퀴 질주!)",
+          labelVi: "🎢 Nước rút cuối (Bánh xe!)",
         },
       ],
       obstacles: [],
-      stars: [[560, 265], [960, 195], [1360, 120], [1980, 38], [2780, 130], [3180, 210], [3560, 285]],
-      eggs: [[1260, 125], [2590, 96], [3440, 240]],
+      stars: [
+        [820, 240], [1340, 155], [2240, 82], [3260, 175], [3740, 255],
+        [4540, 195], [5040, 105], [5720, 62], [6740, 165], [7280, 260],
+      ],
+      eggs: [[1540, 125], [3420, 198], [5080, 96], [6920, 195]],
     },
     {
       id: "donut",
-      finishX: 5800,
+      finishX: 7400,
       floorY: 320,
       skyTop: "#fbcfe8",
       skyBot: "#fef3c7",
       groundTop: "#f472b6",
       groundBody: "#db2777",
-      rivalSpeed: 98,
+      rivalSpeed: 124,
       obstacles: [
-        { type: "sticky", x: 1020, w: 280, h: 14 },
-        { type: "wind",   x: 2220, w: 360, h: 150, forceX: -0.0028 },
-        { type: "wall",   x: 3420, w: 46,  h: CLIMB_CONFIG.wallHeightPx },
-        { type: "moving", x: 4580, w: 130, h: 20, axis: "y", range: 26, speedHz: 0.45 },
+        { type: "sticky", x: 1080, w: 280, h: 14 },
+        { type: "step",   x: 2060, w: 72,  h: CLIMB_CONFIG.stepHeightPx, steps: 2 },
+        { type: "wind",   x: 3120, w: 360, h: 150, forceX: -0.0028 },
+        { type: "ice",    x: 4240, w: 320, h: 14 },
+        { type: "wall",   x: 5260, w: 46,  h: CLIMB_CONFIG.wallHeightPx },
+        { type: "moving", x: 6320, w: 130, h: 20, axis: "y", range: 26, speedHz: 0.45 },
       ],
-      stars: [[520, 255], [1040, 235], [2240, 230], [3420, 185], [4580, 185], [5280, 245]],
-      eggs: [[780, 266], [1760, 266], [2980, 266], [4120, 266], [5060, 266]],
+      stars: [[640, 255], [1080, 235], [2120, 195], [3120, 230], [4240, 255], [5260, 185], [6320, 185], [6960, 245]],
+      eggs: [[1560, 266], [2680, 266], [3780, 266], [4820, 266], [5920, 266]],
     },
     {
       id: "legend",
-      finishX: 6400,
+      finishX: 8200,
       floorY: 320,
       skyTop: "#a5b4fc",
       skyBot: "#fde68a",
       groundTop: "#8b5cf6",
       groundBody: "#6d28d9",
-      rivalSpeed: 106,
+      rivalSpeed: 130,
       obstacles: [
-        { type: "gap",    x: 960,  w: 160, depth: 74 },
-        { type: "sticky", x: 1960, w: 270, h: 14 },
-        { type: "wind",   x: 3020, w: 340, h: 150, forceX: -0.0030 },
-        { type: "moving", x: 4080, w: 130, h: 20, axis: "x", range: 56, speedHz: 0.42 },
-        { type: "wall",   x: 5040, w: 48,  h: CLIMB_CONFIG.wallHeightPx + 2 },
-        { type: "bounce", x: 5620, w: 90,  h: 18 },
+        { type: "ice",    x: 1020, w: 320, h: 14 },
+        { type: "sticky", x: 2140, w: 280, h: 14 },
+        { type: "step",   x: 3220, w: 72,  h: CLIMB_CONFIG.stepHeightPx, steps: 3 },
+        { type: "wind",   x: 4380, w: 360, h: 150, forceX: -0.0030 },
+        { type: "moving", x: 5480, w: 130, h: 20, axis: "x", range: 56, speedHz: 0.42 },
+        { type: "wall",   x: 6520, w: 48,  h: CLIMB_CONFIG.wallHeightPx + 2 },
+        { type: "bounce", x: 7340, w: 94,  h: 18 },
       ],
-      stars: [[480, 255], [960, 215], [1980, 235], [3020, 225], [4080, 210], [5040, 180], [5680, 145], [6080, 245]],
-      eggs: [[700, 266], [1620, 266], [2680, 266], [3720, 266], [4720, 266], [5880, 266]],
+      stars: [[560, 255], [1020, 245], [2140, 235], [3320, 180], [4380, 225], [5480, 210], [6520, 180], [7420, 145], [7860, 245]],
+      eggs: [[1580, 266], [2740, 266], [3860, 266], [4960, 266], [6080, 266], [7020, 266]],
     },
   ];
 
@@ -902,6 +932,25 @@
             difficulty: diff,
             labelKo: seg.labelKo || "🕳️ 절벽 틈",
             labelVi: seg.labelVi || "🕳️ Vực thẳm",
+          });
+          cursorX = segEndX;
+        } else if (seg.type === "water") {
+          // Dedicated Scribble-Rider 3D Sky-Pool Swimming Biome (zero cliff drops!)
+          items.biomeGates.push({ x: segStartX + 18, y: curY, theme: "water", color: "#06b6d4", labelKo: "🌊 물길 수영!", labelVi: "🌊 BƠI SÔNG!" });
+          addSlope(world, segStartX, curY, segEndX, curY, "water");
+          items.waters.push({ x1: segStartX + 12, x2: segEndX - 12, y: curY });
+          items.segments.push({
+            id: seg.id || `seg-${idx}`,
+            index: idx,
+            type: "water",
+            x1: segStartX,
+            x2: segEndX,
+            startY: curY,
+            endY: curY,
+            height: 0,
+            difficulty: diff,
+            labelKo: seg.labelKo || "🌊 물길 수영",
+            labelVi: seg.labelVi || "🌊 Bơi sông",
           });
           cursorX = segEndX;
         } else if (seg.type === "downhill") {
@@ -1463,6 +1512,12 @@
     return others.map((charId, idx) => {
       const useGhost = idx === 0 && activeGhost && activeGhost.strokes && activeGhost.strokes.length > 0;
       const gCharId = useGhost && CHARS[activeGhost.ch] ? activeGhost.ch : charId;
+      const tierTable = [
+        { tier: "ace",  pace: 1.09, reactSec: 0.60 }, // 🏆 Ace Challenger: adapts fast & WILL beat you if you stay on wrong shape!
+        { tier: "pro",  pace: 1.01, reactSec: 1.25 }, // 🥈 Pro Challenger: tight 2nd/3rd battle
+        { tier: "wild", pace: 0.94, reactSec: 2.20 }, // 🥉 Wildcard Dragon: fun unpredictable rival
+      ];
+      const tierInfo = tierTable[idx] || tierTable[2];
       return {
         id: gCharId,
         isGhost: Boolean(useGhost),
@@ -1473,9 +1528,12 @@
         yLaneOffset: -6 - idx * 7,
         alpha: useGhost ? 0.96 : 0.88 - idx * 0.06,
         angle: 0,
-        mode: useGhost ? (activeGhost.m || "chaos") : distinctModes[idx],
+        mode: useGhost ? (activeGhost.m || "chaos") : (idx === 0 ? "wheel" : distinctModes[idx]),
         chaosPts: chaosVariants[idx % chaosVariants.length],
-        paceBias: 0.94 + Math.random() * 0.12,
+        aiTier: tierInfo.tier,
+        aiReactSec: tierInfo.reactSec,
+        aiAdaptTimer: 0.3 + idx * 0.4,
+        paceBias: tierInfo.pace + (Math.random() - 0.5) * 0.04,
         phase: idx * 0.9,
         swapCount: 0,
         stunSec: 0,
@@ -3784,6 +3842,39 @@
           }
         }
 
+        // 🧠 V23 SMART TERRAIN-ADAPTIVE RIVAL AI (Rivals actually transform to match biomes — lazy players WILL lose!)
+        if (!r.isGhost && r.stunSec <= 0) {
+          let idealMode = "wheel";
+          for (const seg of (courseItems.segments || [])) {
+            if (r.x >= seg.x1 && r.x <= seg.x2) {
+              if (seg.type === "uphill" || seg.type === "water") idealMode = "legs";
+              else if (seg.type === "gap") idealMode = "spring";
+              else idealMode = "wheel";
+              break;
+            }
+          }
+          for (const st of courseItems.stickies) {
+            if (Math.abs(r.x - st.x) < st.w * 0.55) { idealMode = "spring"; break; }
+          }
+          for (const z of courseItems.zones) {
+            if (r.x > z.x1 && r.x < z.x2) {
+              if (z.type === "wall") idealMode = "spring";
+              else if (z.type === "stairs") idealMode = "legs";
+            }
+          }
+          if (r.mode !== idealMode) {
+            r.aiAdaptTimer = (r.aiAdaptTimer || 0) - effDt;
+            if (r.aiAdaptTimer <= 0) {
+              r.mode = idealMode;
+              r.swapCount = (r.swapCount || 0) + 1;
+              r.aiAdaptTimer = r.aiReactSec || 1.2;
+              spawnParticles(r.x, r.y + 8, (MODE_CONFIG[r.mode] || MODE_CONFIG.wheel).color, 8);
+            }
+          } else {
+            r.aiAdaptTimer = r.aiReactSec || 1.0;
+          }
+        }
+
         const modeMult = RIVAL_CONFIG.modeSpeedMult[r.mode] || 1.0;
         let obstacleMult = 1.0;
         for (const st of courseItems.stickies) {
@@ -3807,15 +3898,17 @@
             else if (z.type === "stairs") obstacleMult *= r.mode === "legs" ? 1.15 : 0.78;
           }
         }
-        // Segmented Course 1 mode advantages for rivals too (uphill=legs, gap=spring, downhill=wheel!)
+        // Segmented Course 1 mode advantages for rivals too (uphill/water=legs, downhill=wheel!)
         for (const seg of (courseItems.segments || [])) {
           if (r.x >= seg.x1 && r.x <= seg.x2) {
             if (seg.type === "uphill") {
-              obstacleMult *= r.mode === "legs" ? 1.18 : r.mode === "wheel" ? 0.68 : 0.82;
+              obstacleMult *= r.mode === "legs" ? 1.16 : r.mode === "wheel" ? 0.64 : 0.80;
+            } else if (seg.type === "water") {
+              obstacleMult *= r.mode === "legs" ? 1.18 : r.mode === "wheel" ? 0.62 : 0.84;
             } else if (seg.type === "gap") {
               obstacleMult *= r.mode === "spring" ? 1.22 : 0.74;
             } else if (seg.type === "downhill") {
-              obstacleMult *= r.mode === "wheel" ? 1.38 : r.mode === "chaos" ? 1.12 : 0.9;
+              obstacleMult *= r.mode === "wheel" ? 1.32 : r.mode === "chaos" ? 1.04 : 0.84;
             }
             break;
           }
@@ -3917,11 +4010,13 @@
           if (cloudClose) {
             segmentHud.textContent = lang === "vi" ? "🌩️ Mây sát nút!" : "🌩️ 먹구름 코앞!";
           } else if (activeSegment.type === "uphill") {
-            segmentHud.textContent = lang === "vi" ? "⛰️ Lên dốc · Chân dài" : "⛰️ 오르막 · 긴 다리";
+            segmentHud.textContent = lang === "vi" ? "🪜 Lên dốc · Chân dài" : "🪜 오르막 · 긴다리/6발";
+          } else if (activeSegment.type === "water") {
+            segmentHud.textContent = lang === "vi" ? "🌊 Sông · 6 chân bơi!" : "🌊 물길 · 6발/긴다리!";
           } else if (activeSegment.type === "gap") {
             segmentHud.textContent = lang === "vi" ? "🕳️ Vực · Lò xo!" : "🕳️ 절벽 · 스프링!";
           } else {
-            segmentHud.textContent = lang === "vi" ? "🎢 Xuống dốc · Bánh xe" : "🎢 내리막 · 바퀴!";
+            segmentHud.textContent = lang === "vi" ? "🎢 Xuống dốc · Bánh xe" : "🎢 내리막 · 바퀴 질주!";
           }
         } else {
           segmentHud.hidden = true;
@@ -4036,6 +4131,13 @@
           };
           break;
         }
+      }
+      if (!activeTelegraph && activeSegment && activeSegment.type === "water" && currentMode !== "legs") {
+        activeTelegraph = {
+          type: "water",
+          preset: "spider",
+          text: lang === "vi" ? "🌊 Tới sông! Bấm 🕷️ 6 chân bơi!" : "🌊 물길! 6발(🕷️) / 긴다리 그려!",
+        };
       }
       if (!activeTelegraph && activeSegment && activeSegment.type === "downhill" && currentMode !== "wheel") {
         activeTelegraph = {
@@ -5902,7 +6004,7 @@
         return barY + 9 + norm * Math.max(8, barH - 17);
       };
 
-      // Highlight open cliff gaps as vivid purple/red hazard notch on the elevation radar!
+      // Highlight open cliff gaps & 3D sky-water swimming pools on the elevation radar!
       for (const cg of (courseItems.cliffGaps || [])) {
         const gx1 = mapX(cg.left);
         const gx2 = mapX(cg.right);
@@ -5911,6 +6013,15 @@
         rctx.strokeStyle = "#f472b6";
         rctx.lineWidth = 1.5;
         rctx.strokeRect(gx1, barY + 3, Math.max(4, gx2 - gx1), barH - 6);
+      }
+      for (const wt of (courseItems.waters || [])) {
+        const wx1 = mapX(wt.x1);
+        const wx2 = mapX(wt.x2);
+        rctx.fillStyle = "rgba(56, 189, 248, 0.45)";
+        rctx.fillRect(wx1, barY + 3, Math.max(6, wx2 - wx1), barH - 6);
+        rctx.strokeStyle = "#7dd3fc";
+        rctx.lineWidth = 1.2;
+        rctx.strokeRect(wx1, barY + 3, Math.max(6, wx2 - wx1), barH - 6);
       }
 
       // Draw actual terrain elevation silhouette fill + glowing ridge stroke
