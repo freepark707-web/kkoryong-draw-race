@@ -552,6 +552,7 @@
 
     // 1) Huge Shimmering 3D Ocean Plane below the elevated sky-track!
     const oTex = makeOceanTexture();
+    oTex.repeat.set(Math.max(36, Math.ceil(trackLen / 14)), 20);
     const oCol = cid === "rainbow" ? 0x0ea5e9 : cid === "donut" ? 0xf472b6 : 0x312e81;
     const oceanMat = new THREE.MeshStandardMaterial({
       color: oCol,
@@ -559,9 +560,9 @@
       roughness: 0.28,
       metalness: 0.15,
     });
-    oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(trackLen + 260, 260), oceanMat);
+    oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(trackLen + 280, 260), oceanMat);
     oceanMesh.rotation.x = -Math.PI / 2;
-    oceanMesh.position.set(trackLen * 0.45, oceanY, -42);
+    oceanMesh.position.set(trackLen * 0.48, oceanY, -42);
     oceanMesh.receiveShadow = true;
     envGroup.add(oceanMesh);
 
@@ -669,9 +670,10 @@
     }
 
     const bCols = [0xf43f5e, 0xf59e0b, 0x0ea5e9, 0xa855f7];
-    for (let i = 0; i < 10; i += 1) {
+    const balloonCount = Math.max(10, Math.ceil(trackLen / 34));
+    for (let i = 0; i < balloonCount; i += 1) {
       const bg = new THREE.Group();
-      const bx = 10 + i * 28;
+      const bx = 10 + i * 32;
       const by = oceanY + 22 + (i % 3) * 4;
       const bz = -20 - (i % 2) * 14;
       const env = new THREE.Mesh(new THREE.SphereGeometry(1.7, 12, 10), new THREE.MeshStandardMaterial({ color: bCols[i % bCols.length], roughness: 0.4 }));
@@ -685,15 +687,16 @@
       balloonMeshes.push({ grp: bg, baseY: by, phase: i * 1.3 });
     }
 
-    // 5) Miniature 3D Sailboats gliding on the ocean!
-    for (let i = 0; i < 8; i += 1) {
+    // 5) Miniature 3D Sailboats gliding on the ocean across the full 1-minute track!
+    const boatCount = Math.max(8, Math.ceil(trackLen / 38));
+    for (let i = 0; i < boatCount; i += 1) {
       const sg = new THREE.Group();
       const hull = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 1.1), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
       sg.add(hull);
       const sail = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.4, 3), new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xffffff : 0xfef08a }));
       sail.position.set(0.1, 1.5, 0);
       sg.add(sail);
-      const sx = 14 + i * 32;
+      const sx = 14 + i * 36;
       sg.position.set(sx, oceanY + 0.35, -14 - (i % 3) * 8);
       envGroup.add(sg);
       sailboatMeshes.push({ grp: sg, speed: 0.55 + (i % 3) * 0.25, maxX: trackLen + 40 });
@@ -1045,6 +1048,84 @@
     }
   }
 
+  // ===== RIVAL 3D DYNAMIC SHAPE PRESETS (Triangle, Square, Star, 6-Leg Spider, 180° Twin Long Legs, Spring, Wheel!) =====
+  const RIVAL_SHAPE_STROKES = {
+    triangle: [[{ x: 0, y: -23 }, { x: 22, y: 18 }, { x: -22, y: 18 }, { x: 0, y: -23 }]],
+    square:   [[{ x: -19, y: -19 }, { x: 19, y: -19 }, { x: 19, y: 19 }, { x: -19, y: 19 }, { x: -19, y: -19 }]],
+    star:     [Array.from({ length: 11 }, (_, k) => {
+      const rad = k % 2 === 0 ? 25 : 11;
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      return { x: Math.cos(a) * rad, y: Math.sin(a) * rad };
+    })],
+    longleg:  [[{ x: 0, y: 0 }, { x: 3, y: 16 }, { x: 5, y: 31 }]],
+    hook:     [[{ x: 0, y: 0 }, { x: 3, y: 15 }, { x: 5, y: 27 }, { x: 18, y: 30 }]],
+  };
+  const RIVAL_SHAPE_COLORS = {
+    wheel:    "#0ea5e9",
+    triangle: "#f59e0b",
+    square:   "#ec4899",
+    star:     "#eab308",
+    spider:   "#10b981",
+    longleg:  "#22c55e",
+    hook:     "#14b8a6",
+    spring:   "#8b5cf6",
+    chaos:    "#f97316",
+  };
+
+  function syncRivalLegMesh(rn, r, presets, modeConfig) {
+    const sk = r.shapeKind || (r.mode === "legs" ? "hook" : r.mode === "chaos" ? "triangle" : r.mode);
+    const sig = `${r.id}|${r.mode}|${sk}|${r.isGhost ? 1 : 0}`;
+    if (sig === rn.legSig) return;
+    rn.legSig = sig;
+
+    clearGroup(rn.legGrp);
+    clearGroup(rn.legBGrp);
+
+    const col = RIVAL_SHAPE_COLORS[sk] || (modeConfig[r.mode] && modeConfig[r.mode].color) || "#0ea5e9";
+    let strokes = null;
+    if (r.isGhost && r.customStrokes && r.customStrokes.length) {
+      strokes = r.customStrokes;
+    } else if (sk === "spider" && presets && presets.spider) {
+      strokes = presets.spider.map((s) => s.map((p) => ({ x: p.x * 0.62, y: p.y * 0.62 })));
+    } else if (sk === "spring" && presets && presets.zigzag) {
+      strokes = [presets.zigzag.map((p) => ({ x: p.x * 0.56, y: p.y * 0.56 + 10 }))];
+    } else if (sk === "wheel" && presets && presets.wheel) {
+      strokes = [presets.wheel.map((p) => ({ x: p.x * 0.62, y: p.y * 0.62 }))];
+    } else if (RIVAL_SHAPE_STROKES[sk]) {
+      strokes = RIVAL_SHAPE_STROKES[sk];
+    } else if (r.chaosPts && r.chaosPts.length >= 2) {
+      strokes = [r.chaosPts.map((p) => ({ x: p.x * 0.65, y: p.y * 0.65 }))];
+    } else {
+      strokes = RIVAL_SHAPE_STROKES.triangle;
+    }
+
+    const isTwin180 = (sk === "longleg" || sk === "hook");
+    const mFront = build3DStrokeMesh(strokes, col, "#1e1b4b", 0.36);
+    if (sk === "spring") {
+      mFront.position.set(0, 0, 0);
+      rn.legGrp.add(mFront);
+      rn.axle.visible = false;
+      rn.isTwin180 = false;
+    } else if (isTwin180) {
+      // Genuine 180° opposite alternating 3D legs on front & back rival axles!
+      mFront.position.set(0, 0, 0.88);
+      rn.legGrp.add(mFront);
+      const mBack = build3DStrokeMesh(strokes, col, "#1e1b4b", 0.36);
+      mBack.position.set(0, 0, -0.88);
+      rn.legBGrp.add(mBack);
+      rn.axle.visible = true;
+      rn.isTwin180 = true;
+    } else {
+      mFront.position.set(0, 0, 0.88);
+      rn.legGrp.add(mFront);
+      const mBack = build3DStrokeMesh(strokes, col, "#1e1b4b", 0.36);
+      mBack.position.set(0, 0, -0.88);
+      rn.legGrp.add(mBack);
+      rn.axle.visible = true;
+      rn.isTwin180 = false;
+    }
+  }
+
   // ===== BUILD / SYNC 3D RIVAL DRAGON BROTHERS IN PARALLEL 3D LANES =====
   function ensureRivals(rivals, charImages, presets, modeConfig) {
     if (rivalNodes.length === rivals.length) return;
@@ -1056,25 +1137,33 @@
     rivals.forEach((r, idx) => {
       const grp = new THREE.Group();
       const sprite = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.95, 2.95),
+        new THREE.PlaneGeometry(2.85, 2.85),
         new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.12, side: THREE.DoubleSide })
       );
-      sprite.position.set(0, 1.15, 0.15);
+      sprite.position.set(0, 1.48, 0.22);
       grp.add(sprite);
 
-      // Rival 3D mini twin wheels/legs underneath
-      const legGrp = new THREE.Group();
-      const wheelRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.95, 0.22, 8, 16),
-        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 })
+      // Cute mini kart saddle + shiny gold axle + dynamic 3D sculpted legs/wheels (rebuilt per shapeKind!)
+      const saddle = new THREE.Mesh(
+        new THREE.BoxGeometry(1.22, 0.34, 1.15),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.35 })
       );
-      const wFront = wheelRing.clone();
-      wFront.position.z = 0.85;
-      const wBack = wheelRing.clone();
-      wBack.position.z = -0.85;
-      legGrp.add(wFront, wBack);
+      saddle.position.set(0, 0.08, 0);
+      grp.add(saddle);
+
+      const axGeo = new THREE.CylinderGeometry(0.14, 0.14, 2.0, 8);
+      axGeo.rotateX(Math.PI / 2);
+      const axle = new THREE.Mesh(axGeo, new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, metalness: 0.55 }));
+      axle.position.y = -0.35;
+      grp.add(axle);
+
+      const legGrp = new THREE.Group();
       legGrp.position.y = -0.35;
       grp.add(legGrp);
+
+      const legBGrp = new THREE.Group();
+      legBGrp.position.y = -0.35;
+      grp.add(legBGrp);
 
       // Ground contact shadow
       const shGeo = new THREE.CircleGeometry(1.25, 14);
@@ -1083,7 +1172,7 @@
       grp.add(sh);
 
       dynamicGroup.add(grp);
-      rivalNodes.push({ grp, sprite, legGrp, shadow: sh, laneZ: laneZs[idx % laneZs.length], lastId: "" });
+      rivalNodes.push({ grp, sprite, legGrp, legBGrp, axle, shadow: sh, laneZ: laneZs[idx % laneZs.length], legSig: "", isTwin180: false });
     });
   }
 
@@ -1173,11 +1262,11 @@
       const rx = wx(r.x);
       const ry = wy(r.y);
       rn.grp.position.set(rx, ry, rn.laneZ);
+      syncRivalLegMesh(rn, r, st.presets, st.modeConfig);
       rn.legGrp.rotation.z = r.mode === "spring" ? 0 : -r.angle;
-      const rCol = (st.modeConfig[r.mode] && st.modeConfig[r.mode].color) || "#0ea5e9";
-      rn.legGrp.children.forEach((ch) => {
-        if (ch.material && ch.material.color) ch.material.color.set(rCol);
-      });
+      if (rn.isTwin180) {
+        rn.legBGrp.rotation.z = -(r.angle + Math.PI);
+      }
       const rFloorY = wy(st.sampleTerrainY(r.x));
       rn.shadow.position.set(0, rFloorY - ry + 0.08, 0);
     });
