@@ -396,21 +396,25 @@
     },
   };
 
-  // Explicit mapping for the 4 quick-template buttons
+  // Explicit mapping for the 6 quick-template shape-shifter buttons
   const PRESET_MODE_MAP = {
     wheel: "wheel",
     hook: "legs",
     spider: "legs",
     zigzag: "spring",
+    star: "legs",
+    square: "chaos",
   };
   const PRESET_SHAPE_MAP = {
     wheel: "wheel",
     hook: "longleg",
     spider: "spider",
     zigzag: "spring",
+    star: "star",
+    square: "square",
   };
 
-  // ===== PRESET LEG SHAPES (Wheel, 180° Twin Long-Leg Hook, 6-Leg Spider Starburst, Spring Zigzag) =====
+  // ===== PRESET LEG SHAPES (Wheel, 180° Hook, 6-Leg Spider, Spring Zigzag, Spiky Star Saw, Tank Square) =====
   const PRESETS = {
     wheel: (() => {
       const pts = [];
@@ -440,6 +444,21 @@
       { x: -16, y: -44 }, { x: 20, y: -22 }, { x: -20, y: 0 },
       { x: 20, y: 22 }, { x: -16, y: 44 },
     ],
+    // ⭐ Spiky 5-Point Star Saw (Ice-gripping spikes!)
+    star: (() => {
+      const pts = [];
+      for (let k = 0; k <= 10; k += 1) {
+        const rad = k % 2 === 0 ? 45 : 22;
+        const a = -Math.PI / 2 + (k * Math.PI) / 5;
+        pts.push({ x: Math.cos(a) * rad, y: Math.sin(a) * rad });
+      }
+      return pts;
+    })(),
+    // 🔲 Heavy Armored Tank Square (Cuts straight through headwind!)
+    square: [
+      { x: -34, y: -34 }, { x: 34, y: -34 }, { x: 34, y: 34 },
+      { x: -34, y: 34 }, { x: -34, y: -34 },
+    ],
   };
 
   // ===== ⑦ V20 PURE 180° DUAL-MOTOR RIGID-BODY PHYSICS CONFIG (Draw Climber Authentic Core!) =====
@@ -451,7 +470,8 @@
     omega: {
       wheel: 0.094,           // Smooth steady roll
       triangle: 0.090,        // Rhythmic 3-beat clunky thump!
-      square: 0.092,          // Sturdy 4-beat blocky clack!
+      square: 0.095,          // Sturdy armored tank clack!
+      star: 0.104,            // Spiky ice-saw spin!
       spider: 0.112,          // Rapid 6-leg patter-patter crawl!
       longleg: 0.096,         // Proud 180° alternating long strides!
       hook: 0.098,            // 180° alternating hook climbing!
@@ -461,7 +481,8 @@
     flatGrip: {
       wheel: 0.78,            // Highest flat efficiency (no bouncing energy loss)
       triangle: 0.56,         // Energy lost to 3-corner bouncing (funnier & slower on flat)
-      square: 0.62,           // Moderate 4-corner clack
+      square: 0.68,           // Heavy tank forward push (immune to wind!)
+      star: 0.72,             // Spiky star grip (king of ice!)
       spider: 0.74,           // Continuous 6-tip contact (zero dead zone!)
       longleg: 0.70,          // Big 180° alternating stride
       hook: 0.68,
@@ -472,7 +493,8 @@
       longleg: 2.15,          // Fastest uphill climber (~110-122 px/s)
       hook: 2.10,             // Great stair/slope climber (~106-118 px/s)
       spider: 1.98,           // Steady 6-leg all-terrain climber (~100-112 px/s)
-      square: 1.80,           // Corner-biting blocky climb (~82-92 px/s)
+      star: 1.92,             // Spiky star bites into slopes & ice!
+      square: 1.82,           // Corner-biting blocky climb (~82-92 px/s)
       triangle: 1.66,         // Clunky 3-beat climb (~72-84 px/s)
       chaos: 1.48,
       wheel: 1.38,            // Smooth wheel rolls steadily (~62-70 px/s), slower than legs/spider
@@ -480,8 +502,9 @@
     // Downhill speed caps per shape geometry
     downhillMaxVx: {
       wheel: 2.75,            // Fastest silky downhill roll (~165-175 px/s)
+      star: 2.25,             // Spiky fast roll
       spider: 2.15,           // Brisk steady 6-leg descent (~125 px/s)
-      square: 1.95,           // Tumbling downhill (~112 px/s)
+      square: 2.02,           // Heavy tank downhill momentum
       triangle: 1.88,         // Bouncy 3-beat downhill (~108 px/s)
       chaos: 1.85,
       longleg: 1.48,          // Careful 180° downhill strides (~88 px/s)
@@ -494,7 +517,8 @@
   const SHAPE_LABELS = {
     wheel:    { icon: "⭕", color: "#0ea5e9", both: "⭕ 동그라미 바퀴! · Bánh xe tròn!", ko: "⭕ 동그라미 바퀴!", vi: "⭕ Bánh xe tròn!" },
     triangle: { icon: "△",  color: "#f59e0b", both: "△ 삼각 바퀴! · Tam giác lăn!",   ko: "△ 쿵쿵 삼각 바퀴!", vi: "△ Tam giác lăn!" },
-    square:   { icon: "□",  color: "#ec4899", both: "□ 네모 바퀴! · Hình vuông!",     ko: "□ 탁탁 네모 바퀴!", vi: "□ Bánh xe vuông!" },
+    square:   { icon: "🔲", color: "#ec4899", both: "🔲 네모 탱크! · Xe tăng vuông!",  ko: "🔲 네모 탱크! (맞바람 돌파!)", vi: "🔲 Xe tăng chống gió!" },
+    star:     { icon: "⭐", color: "#eab308", both: "⭐ 톱니별 스파이크! · Sao bám băng!", ko: "⭐ 톱니별! (얼음판 그립!)", vi: "⭐ Ngôi sao bám băng!" },
     spider:   { icon: "🕷️", color: "#10b981", both: "🕷️ 6발 거미! · Nhện 6 chân!",   ko: "🕷️ 타다닥 6발 거미!", vi: "🕷️ Nhện 6 chân!" },
     longleg:  { icon: "🦵", color: "#10b981", both: "🦵 긴 다리! (180° 교대 보행!)",  ko: "🦵 180° 긴 다리 걷기!", vi: "🦵 Chân dài bước đôi!" },
     hook:     { icon: "🪝", color: "#10b981", both: "🪝 갈고리 다리! · Chân móc!",    ko: "🪝 180° 갈고리 등반!", vi: "🪝 Chân móc leo dốc!" },
@@ -707,154 +731,186 @@
     speedLineMinVx: 2.35,        // Trigger comic speed lines during downhill wheel / turbo / rocket
   };
 
-  // Declarative course definitions (V24: Full ~60-Second Grand Prix 2.5D Tracks, ZERO Cliff Traps, Varied 3D Rivals!)
+  // Declarative course definitions (V27: ~90-Second Diverse 3D Multi-Biome + Rich Obstacle Grand Prix, ZERO Cliffs!)
   const COURSE_DATA = [
     {
       id: "rainbow",
-      finishX: 11200,
+      finishX: 15600,
       floorY: 340,
       skyTop: "#7dd3fc",
       skyBot: "#fef9c3",
       groundTop: "#34d399",
       groundBody: "#059669",
-      rivalSpeed: 122,
+      flatTheme: "asphalt",
+      rivalSpeed: 124,
       startFlatLength: 520,
       segments: [
-        // Lap 1: Mountain 1 -> Sky-Water 1 -> Boost Coaster 1
-        {
-          id: "seg-uphill-1",
-          type: "uphill",
-          length: 1320,     // x: 520 -> 1840
-          height: 210,      // y: 340 -> 130
-          difficulty: 1.0,
-          labelKo: "🪜 1차 오르막 (긴다리·6발!)",
-          labelVi: "🪜 Lên dốc 1 (Chân dài!)",
-        },
-        {
-          id: "seg-water-1",
-          type: "water",
-          length: 940,      // x: 1840 -> 2780
-          difficulty: 1.0,
-          labelKo: "🌊 1차 스카이 물길 (6발!)",
-          labelVi: "🌊 Bơi sông 1 (6 chân!)",
-        },
-        {
-          id: "seg-downhill-1",
-          type: "downhill",
-          length: 1300,     // x: 2780 -> 4080
-          height: 210,      // y: 130 -> 340
-          difficulty: 1.0,
-          labelKo: "🎢 1차 부스트 내리막 (바퀴!)",
-          labelVi: "🎢 Xuống dốc 1 (Bánh xe!)",
-        },
-        // Lap 2: Mountain 2 -> Sky-Water 2 -> Boost Coaster 2
-        {
-          id: "seg-uphill-2",
-          type: "uphill",
-          length: 1320,     // x: 4080 -> 5400
-          height: 230,      // y: 340 -> 110
-          difficulty: 1.04,
-          labelKo: "🪜 2차 구름 오르막 (긴다리!)",
-          labelVi: "🪜 Lên dốc 2 (Chân dài!)",
-        },
-        {
-          id: "seg-water-2",
-          type: "water",
-          length: 940,      // x: 5400 -> 6340
-          difficulty: 1.04,
-          labelKo: "🌊 2차 급류 수영 (6발!)",
-          labelVi: "🌊 Bơi sông 2 (6 chân!)",
-        },
-        {
-          id: "seg-downhill-2",
-          type: "downhill",
-          length: 1300,     // x: 6340 -> 7640
-          height: 230,      // y: 110 -> 340
-          difficulty: 1.04,
-          labelKo: "🎢 2차 롤러코스터 (바퀴!)",
-          labelVi: "🎢 Xuống dốc 2 (Bánh xe!)",
-        },
-        // Final Championship Stretch: Summit 3 -> Sky-Water 3 -> Mega Final Coaster 3!
-        {
-          id: "seg-uphill-3",
-          type: "uphill",
-          length: 1220,     // x: 7640 -> 8860
-          height: 240,      // y: 340 -> 100
-          difficulty: 1.08,
-          labelKo: "🪜 파이널 정상 오르막!",
-          labelVi: "🪜 Đỉnh dốc cuối!",
-        },
-        {
-          id: "seg-water-3",
-          type: "water",
-          length: 840,      // x: 8860 -> 9700
-          difficulty: 1.08,
-          labelKo: "🌊 파이널 물길 수영!",
-          labelVi: "🌊 Bơi sông cuối!",
-        },
-        {
-          id: "seg-downhill-3",
-          type: "downhill",
-          length: 1220,     // x: 9700 -> 10920
-          height: 240,      // y: 100 -> 340
-          difficulty: 1.08,
-          labelKo: "🎢 파이널 메가 질주!!",
-          labelVi: "🎢 Nước rút cuối!!",
-        },
+        // Stage 1: Mountain 1 -> Water 1 -> Coaster 1 -> Obstacle Plaza 1 (Ice + Wall)
+        { id: "r-up1",   type: "uphill",   length: 1080, height: 195, difficulty: 1.0,  labelKo: "🪜 1차 무지개 오르막!", labelVi: "🪜 Lên dốc 1!" },
+        { id: "r-wat1",  type: "water",    length: 760,               difficulty: 1.0,  labelKo: "🌊 1차 스카이 물길!",   labelVi: "🌊 Bơi sông 1!" },
+        { id: "r-dn1",   type: "downhill", length: 1040, height: 195, difficulty: 1.0,  labelKo: "🎢 1차 부스트 내리막!", labelVi: "🎢 Xuống dốc 1!" },
+        { id: "r-plz1",  type: "flat",     length: 1080,              difficulty: 1.0,  labelKo: "🧊 얼음 & 허들 구간!",  labelVi: "🧊 Băng & Tường!" },
+        // Stage 2: Mountain 2 -> Water 2 -> Coaster 2 -> Obstacle Plaza 2 (Sticky + Wind + Bounce)
+        { id: "r-up2",   type: "uphill",   length: 1080, height: 215, difficulty: 1.04, labelKo: "🪜 2차 구름 오르막!",   labelVi: "🪜 Lên dốc 2!" },
+        { id: "r-wat2",  type: "water",    length: 760,               difficulty: 1.04, labelKo: "🌊 2차 급류 수영!",     labelVi: "🌊 Bơi sông 2!" },
+        { id: "r-dn2",   type: "downhill", length: 1040, height: 215, difficulty: 1.04, labelKo: "🎢 2차 롤러코스터!",    labelVi: "🎢 Xuống dốc 2!" },
+        { id: "r-plz2",  type: "flat",     length: 1140,              difficulty: 1.04, labelKo: "🍯 꿀 & 강풍 터널!",    labelVi: "🍯 Mật & Gió mạnh!" },
+        // Stage 3: Mountain 3 -> Water 3 -> Coaster 3 -> Obstacle Plaza 3 (Stairs + Ice + Sticky)
+        { id: "r-up3",   type: "uphill",   length: 1080, height: 225, difficulty: 1.07, labelKo: "🪜 3차 하늘 오르막!",   labelVi: "🪜 Lên dốc 3!" },
+        { id: "r-wat3",  type: "water",    length: 760,               difficulty: 1.07, labelKo: "🌊 3차 파도 물길!",     labelVi: "🌊 Bơi sông 3!" },
+        { id: "r-dn3",   type: "downhill", length: 1040, height: 225, difficulty: 1.07, labelKo: "🎢 3차 하이퍼 내리막!", labelVi: "🎢 Xuống dốc 3!" },
+        { id: "r-plz3",  type: "flat",     length: 1180,              difficulty: 1.07, labelKo: "🧱 계단 & 장애물 파크!", labelVi: "🧱 Cầu thang & Băng!" },
+        // Stage 4: Final Championship Summit -> Final Sky-Water -> Mega Sprint Coaster!
+        { id: "r-up4",   type: "uphill",   length: 1040, height: 235, difficulty: 1.1,  labelKo: "🪜 파이널 정상 등반!",  labelVi: "🪜 Đỉnh dốc cuối!" },
+        { id: "r-wat4",  type: "water",    length: 700,               difficulty: 1.1,  labelKo: "🌊 파이널 물길 질주!",  labelVi: "🌊 Bơi sông cuối!" },
+        { id: "r-dn4",   type: "downhill", length: 1040, height: 235, difficulty: 1.1,  labelKo: "🎢 파이널 메가 스프린트!", labelVi: "🎢 Nước rút cuối!" },
       ],
-      obstacles: [],
+      obstacles: [
+        // Plaza 1 (x: 3400..4480)
+        { type: "ice",    x: 3680, w: 320, h: 14 },
+        { type: "wall",   x: 4160, w: 46,  h: CLIMB_CONFIG.wallHeightPx },
+        // Plaza 2 (x: 7360..8500)
+        { type: "sticky", x: 7640, w: 280, h: 14 },
+        { type: "wind",   x: 8060, w: 340, h: 150, forceX: -0.0028 },
+        { type: "bounce", x: 8380, w: 94,  h: 18 },
+        // Plaza 3 (x: 11380..12560)
+        { type: "step",   x: 11620, w: 72, h: CLIMB_CONFIG.stepHeightPx, steps: 3 },
+        { type: "ice",    x: 12080, w: 300, h: 14 },
+        { type: "sticky", x: 12400, w: 220, h: 14 },
+        // Final sprint bonus right before finish (x: 15340..15600)
+        { type: "bounce", x: 15420, w: 94, h: 18 },
+      ],
       stars: [
-        [920, 235], [1480, 145], [2310, 82], [3360, 185], [3860, 265],
-        [4620, 200], [5160, 108], [5870, 62], [6920, 175], [7420, 260],
-        [8240, 175], [8660, 92], [9280, 52], [10280, 165], [10740, 265],
+        [920, -70], [1980, -56], [2920, -68], [3680, -65], [4160, -108],
+        [4980, -70], [5960, -56], [6900, -68], [7640, -70], [8060, -72],
+        [9040, -70], [9980, -56], [10920, -68], [11740, -118], [12080, -65],
+        [13080, -70], [13940, -56], [14840, -68], [15420, -110],
       ],
-      eggs: [[1640, 118], [3520, 205], [5220, 96], [7080, 195], [8680, 88], [10380, 188]],
+      eggs: [
+        [1420, -52], [3920, -52], [6340, -52], [8260, -52],
+        [10360, -52], [12260, -52], [14220, -52],
+      ],
     },
     {
       id: "donut",
-      finishX: 10600,
-      floorY: 320,
+      finishX: 16400,
+      floorY: 340,
       skyTop: "#fbcfe8",
       skyBot: "#fef3c7",
       groundTop: "#f472b6",
       groundBody: "#db2777",
-      rivalSpeed: 126,
-      obstacles: [
-        { type: "sticky", x: 1120, w: 280, h: 14 },
-        { type: "step",   x: 2180, w: 72,  h: CLIMB_CONFIG.stepHeightPx, steps: 2 },
-        { type: "wind",   x: 3320, w: 360, h: 150, forceX: -0.0028 },
-        { type: "ice",    x: 4520, w: 340, h: 14 },
-        { type: "wall",   x: 5640, w: 46,  h: CLIMB_CONFIG.wallHeightPx },
-        { type: "moving", x: 6780, w: 130, h: 20, axis: "y", range: 26, speedHz: 0.45 },
-        { type: "sticky", x: 7920, w: 280, h: 14 },
-        { type: "step",   x: 9040, w: 72,  h: CLIMB_CONFIG.stepHeightPx, steps: 3 },
-        { type: "bounce", x: 9880, w: 94,  h: 18 },
+      flatTheme: "donut",
+      rivalSpeed: 128,
+      startFlatLength: 520,
+      segments: [
+        // Stage 1: Candy Obstacle Plaza 1 -> Donut Mountain 1 -> Cream River 1 -> Candy Coaster 1
+        { id: "d-plz1",  type: "flat",     length: 1280,              difficulty: 1.0,  labelKo: "🍩 도넛 꿀 & 계단!",     labelVi: "🍩 Mật & Cầu thang!" },
+        { id: "d-up1",   type: "uphill",   length: 1120, height: 195, difficulty: 1.02, labelKo: "🪜 1차 크림 언덕!",      labelVi: "🪜 Dốc kem 1!" },
+        { id: "d-wat1",  type: "water",    length: 780,               difficulty: 1.02, labelKo: "🌊 딸기 우유 물길!",     labelVi: "🌊 Sông sữa dâu!" },
+        { id: "d-dn1",   type: "downhill", length: 1080, height: 195, difficulty: 1.02, labelKo: "🎢 캔디 슬라이드 1!",    labelVi: "🎢 Trượt kẹo 1!" },
+        // Stage 2: Candy Plaza 2 -> Donut Mountain 2 -> Cream River 2 -> Candy Coaster 2
+        { id: "d-plz2",  type: "flat",     length: 1420,              difficulty: 1.05, labelKo: "🌬️ 강풍 & 와플 벽!",     labelVi: "🌬️ Gió & Tường bánh!" },
+        { id: "d-up2",   type: "uphill",   length: 1140, height: 220, difficulty: 1.05, labelKo: "🪜 2차 초코 언덕!",      labelVi: "🪜 Dốc sôcôla 2!" },
+        { id: "d-wat2",  type: "water",    length: 800,               difficulty: 1.05, labelKo: "🌊 시럽 물길 수영!",     labelVi: "🌊 Bơi sông siro!" },
+        { id: "d-dn2",   type: "downhill", length: 1080, height: 220, difficulty: 1.05, labelKo: "🎢 캔디 슬라이드 2!",    labelVi: "🎢 Trượt kẹo 2!" },
+        // Stage 3: Candy Plaza 3 -> Donut Summit 3 -> Cream River 3 -> Final Coaster 3
+        { id: "d-plz3",  type: "flat",     length: 1460,              difficulty: 1.08, labelKo: "🧊 아이스크림 & 점프!",  labelVi: "🧊 Kem băng & Nhảy!" },
+        { id: "d-up3",   type: "uphill",   length: 1120, height: 235, difficulty: 1.08, labelKo: "🪜 파이널 도넛 산!",     labelVi: "🪜 Đỉnh bánh Donut!" },
+        { id: "d-wat3",  type: "water",    length: 760,               difficulty: 1.08, labelKo: "🌊 파이널 크림 수영!",   labelVi: "🌊 Bơi kem cuối!" },
+        { id: "d-dn3",   type: "downhill", length: 1080, height: 235, difficulty: 1.08, labelKo: "🎢 도넛 부스트 질주!",   labelVi: "🎢 Tăng tốc Donut!" },
+        // Stage 4: Grand Candy Finale Plaza (x: 13640..16400)
+        { id: "d-plz4",  type: "flat",     length: 2520,              difficulty: 1.1,  labelKo: "🎪 파이널 장애물 랠리!", labelVi: "🎪 Chướng ngại cuối!" },
       ],
-      stars: [[680, 255], [1120, 235], [2240, 195], [3320, 230], [4520, 255], [5640, 185], [6780, 185], [7920, 235], [9120, 180], [10160, 220]],
-      eggs: [[1640, 266], [2820, 266], [3980, 266], [5120, 266], [6260, 266], [7420, 266], [8560, 266], [9540, 266]],
+      obstacles: [
+        // Plaza 1 (520..1800)
+        { type: "sticky", x: 860,  w: 280, h: 14 },
+        { type: "step",   x: 1380, w: 72,  h: CLIMB_CONFIG.stepHeightPx, steps: 2 },
+        // Plaza 2 (4780..6200)
+        { type: "wind",   x: 5120, w: 350, h: 150, forceX: -0.0029 },
+        { type: "wall",   x: 5620, w: 46,  h: CLIMB_CONFIG.wallHeightPx },
+        { type: "moving", x: 5980, w: 130, h: 20, axis: "y", range: 26, speedHz: 0.45 },
+        // Plaza 3 (9220..10680)
+        { type: "ice",    x: 9540, w: 340, h: 14 },
+        { type: "sticky", x: 10040, w: 260, h: 14 },
+        { type: "bounce", x: 10460, w: 94,  h: 18 },
+        // Finale Plaza 4 (13640..16160)
+        { type: "step",   x: 13960, w: 72, h: CLIMB_CONFIG.stepHeightPx, steps: 3 },
+        { type: "wind",   x: 14560, w: 360, h: 150, forceX: -0.0030 },
+        { type: "ice",    x: 15160, w: 340, h: 14 },
+        { type: "wall",   x: 15680, w: 46, h: CLIMB_CONFIG.wallHeightPx },
+        { type: "bounce", x: 16020, w: 94, h: 18 },
+      ],
+      stars: [
+        [860, -68], [1480, -110], [2380, -68], [3320, -56], [4260, -68],
+        [5120, -72], [5620, -108], [6780, -68], [7740, -56], [8680, -68],
+        [9540, -65], [10040, -68], [11240, -68], [12180, -56], [13100, -68],
+        [14080, -118], [14560, -72], [15160, -65], [16020, -112],
+      ],
+      eggs: [
+        [1140, -52], [3520, -52], [5380, -52], [7940, -52],
+        [10280, -52], [12380, -52], [14880, -52], [15860, -52],
+      ],
     },
     {
       id: "legend",
-      finishX: 11400,
-      floorY: 320,
+      finishX: 17200,
+      floorY: 340,
       skyTop: "#a5b4fc",
       skyBot: "#fde68a",
       groundTop: "#8b5cf6",
       groundBody: "#6d28d9",
-      rivalSpeed: 132,
-      obstacles: [
-        { type: "ice",    x: 1080, w: 340, h: 14 },
-        { type: "sticky", x: 2260, w: 280, h: 14 },
-        { type: "step",   x: 3420, w: 72,  h: CLIMB_CONFIG.stepHeightPx, steps: 3 },
-        { type: "wind",   x: 4680, w: 360, h: 150, forceX: -0.0030 },
-        { type: "moving", x: 5860, w: 130, h: 20, axis: "x", range: 56, speedHz: 0.42 },
-        { type: "wall",   x: 7020, w: 48,  h: CLIMB_CONFIG.wallHeightPx + 2 },
-        { type: "ice",    x: 8160, w: 340, h: 14 },
-        { type: "sticky", x: 9320, w: 280, h: 14 },
-        { type: "bounce", x: 10460, w: 94, h: 18 },
+      flatTheme: "legend",
+      rivalSpeed: 133,
+      startFlatLength: 520,
+      segments: [
+        // Stage 1: Royal Gauntlet 1 -> Peak 1 -> Sky River 1 -> Neon Coaster 1
+        { id: "l-plz1",  type: "flat",     length: 1320,              difficulty: 1.04, labelKo: "👑 얼음 & 강풍 관문!",   labelVi: "👑 Băng & Gió!" },
+        { id: "l-up1",   type: "uphill",   length: 1140, height: 220, difficulty: 1.05, labelKo: "🪜 1차 전설 산맥!",      labelVi: "🪜 Núi huyền thoại 1!" },
+        { id: "l-wat1",  type: "water",    length: 800,               difficulty: 1.05, labelKo: "🌊 1차 은하수 물길!",    labelVi: "🌊 Sông ngân hà 1!" },
+        { id: "l-dn1",   type: "downhill", length: 1100, height: 220, difficulty: 1.05, labelKo: "🎢 1차 네온 코스터!",    labelVi: "🎢 Trượt Neon 1!" },
+        // Stage 2: Royal Gauntlet 2 -> Peak 2 -> Sky River 2 -> Neon Coaster 2
+        { id: "l-plz2",  type: "flat",     length: 1460,              difficulty: 1.08, labelKo: "🧱 계단·꿀·벽 콤보!",    labelVi: "🧱 Thang·Mật·Tường!" },
+        { id: "l-up2",   type: "uphill",   length: 1160, height: 235, difficulty: 1.08, labelKo: "🪜 2차 별빛 오르막!",    labelVi: "🪜 Dốc ánh sao 2!" },
+        { id: "l-wat2",  type: "water",    length: 800,               difficulty: 1.08, labelKo: "🌊 2차 은하수 수영!",    labelVi: "🌊 Bơi ngân hà 2!" },
+        { id: "l-dn2",   type: "downhill", length: 1100, height: 235, difficulty: 1.08, labelKo: "🎢 2차 네온 급강하!",    labelVi: "🎢 Trượt Neon 2!" },
+        // Stage 3: Royal Gauntlet 3 -> Peak 3 -> Sky River 3 -> Neon Coaster 3
+        { id: "l-plz3",  type: "flat",     length: 1520,              difficulty: 1.1,  labelKo: "⚡ 초고속 장애물 랠리!", labelVi: "⚡ Chuỗi chướng ngại!" },
+        { id: "l-up3",   type: "uphill",   length: 1160, height: 245, difficulty: 1.1,  labelKo: "🪜 3차 왕관 정상!",      labelVi: "🪜 Đỉnh vương miện!" },
+        { id: "l-wat3",  type: "water",    length: 820,               difficulty: 1.1,  labelKo: "🌊 3차 하늘 강물!",      labelVi: "🌊 Sông trên mây 3!" },
+        { id: "l-dn3",   type: "downhill", length: 1120, height: 245, difficulty: 1.1,  labelKo: "🎢 파이널 네온 질주!",   labelVi: "🎢 Nước rút Neon!" },
+        // Stage 4: Championship Royal Finale (14020..17200)
+        { id: "l-plz4",  type: "flat",     length: 2920,              difficulty: 1.12, labelKo: "🏆 전설의 피니시 랠리!", labelVi: "🏆 Đích huyền thoại!" },
       ],
-      stars: [[600, 255], [1080, 245], [2260, 235], [3520, 180], [4680, 225], [5860, 210], [7020, 180], [8160, 245], [9320, 235], [10540, 145], [11040, 245]],
-      eggs: [[1680, 266], [2880, 266], [4080, 266], [5280, 266], [6480, 266], [7640, 266], [8780, 266], [9920, 266]],
+      obstacles: [
+        // Gauntlet 1 (520..1840)
+        { type: "ice",    x: 860,  w: 340, h: 14 },
+        { type: "wind",   x: 1420, w: 360, h: 150, forceX: -0.0031 },
+        // Gauntlet 2 (4880..6340)
+        { type: "step",   x: 5140, w: 72,  h: CLIMB_CONFIG.stepHeightPx, steps: 3 },
+        { type: "sticky", x: 5640, w: 280, h: 14 },
+        { type: "wall",   x: 6100, w: 48,  h: CLIMB_CONFIG.wallHeightPx + 2 },
+        // Gauntlet 3 (9400..10920)
+        { type: "moving", x: 9680, w: 130, h: 20, axis: "x", range: 56, speedHz: 0.45 },
+        { type: "ice",    x: 10120, w: 340, h: 14 },
+        { type: "wind",   x: 10620, w: 340, h: 150, forceX: -0.0032 },
+        // Championship Finale (14020..16940)
+        { type: "sticky", x: 14340, w: 280, h: 14 },
+        { type: "step",   x: 14840, w: 72,  h: CLIMB_CONFIG.stepHeightPx, steps: 3 },
+        { type: "ice",    x: 15440, w: 340, h: 14 },
+        { type: "wind",   x: 15980, w: 360, h: 150, forceX: -0.0032 },
+        { type: "wall",   x: 16480, w: 48,  h: CLIMB_CONFIG.wallHeightPx + 2 },
+        { type: "bounce", x: 16820, w: 94,  h: 18 },
+      ],
+      stars: [
+        [860, -66], [1420, -72], [2400, -70], [3380, -56], [4340, -70],
+        [5240, -118], [5640, -70], [6100, -110], [6920, -70], [7900, -56],
+        [8860, -70], [9680, -96], [10120, -66], [10620, -72], [11520, -70],
+        [12500, -56], [13460, -70], [14340, -70], [14960, -118], [15440, -66], [16820, -112],
+      ],
+      eggs: [
+        [1140, -52], [3580, -52], [5880, -52], [8100, -52],
+        [10380, -52], [12720, -52], [15180, -52], [16260, -52],
+      ],
     },
   ];
 
@@ -873,11 +929,23 @@
     let cursorX = -160;
     let curY = baseY;
 
-    // ① Segmented Real-Elevation Builder (Course 1: Scribble-Rider 5-Biome Sky Track!)
+    const courseTheme = course.flatTheme || (course.id === "donut" ? "donut" : course.id === "legend" ? "legend" : "asphalt");
+    // Helper to query exact built terrain Y at any X so obstacles/stars/eggs sit 100% flush on slopes & plazas!
+    const sampleBuiltY = (tx) => {
+      for (const v of staticVisuals) {
+        if (v.type === "slope" && !v.isPitFloor && tx >= v.x1 - 2 && tx <= v.x2 + 2) {
+          const t = Math.max(0, Math.min(1, (tx - v.x1) / Math.max(1, v.x2 - v.x1)));
+          return v.y1 + (v.y2 - v.y1) * t;
+        }
+      }
+      return baseY;
+    };
+
+    // ① Segmented Real-Elevation Builder (ALL 3 Courses: Multi-Biome 3D Sky-Track + Obstacle Plazas!)
     if (course.segments && course.segments.length) {
       const startEnd = course.startFlatLength || 360;
-      addSlope(world, cursorX, curY, startEnd, curY, "asphalt");
-      items.biomeGates.push({ x: 42, y: curY, theme: "start", color: "#0ea5e9", labelKo: "🏁 출발!", labelVi: "🏁 XUẤT PHÁT!" });
+      addSlope(world, cursorX, curY, startEnd, curY, courseTheme);
+      items.biomeGates.push({ x: 42, y: curY, theme: "start", color: course.groundTop || "#0ea5e9", labelKo: "🏁 출발!", labelVi: "🏁 XUẤT PHÁT!" });
       cursorX = startEnd;
 
       course.segments.forEach((seg, idx) => {
@@ -1016,7 +1084,8 @@
           curY = endY;
           cursorX = segEndX;
         } else {
-          addSlope(world, segStartX, curY, segEndX, curY, "asphalt");
+          addSlope(world, segStartX, curY, segEndX, curY, courseTheme);
+          items.biomeGates.push({ x: segStartX + 18, y: curY, theme: courseTheme, color: course.groundTop || "#ec4899", labelKo: seg.labelKo || "🎪 장애물 구간!", labelVi: seg.labelVi || "🎪 Chướng ngại!" });
           items.segments.push({
             id: seg.id || `seg-${idx}`,
             index: idx,
@@ -1035,44 +1104,35 @@
       });
 
       // Final runway past finish line at final elevation
-      addSlope(world, cursorX, curY, Math.max(course.finishX + 360, cursorX + 360), curY, "asphalt");
-    } else {
-      const courseTheme = course.id === "donut" ? "donut" : course.id === "legend" ? "legend" : "asphalt";
+      addSlope(world, cursorX, curY, Math.max(course.finishX + 360, cursorX + 360), curY, courseTheme);
+    }
+
+    // ② Place ALL Physical 3D Obstacles (Works BOTH on Segmented 3D Courses AND Legacy Courses!)
+    const hasSegments = Boolean(course.segments && course.segments.length);
+    if (!hasSegments) {
       items.biomeGates.push({ x: 42, y: curY, theme: "start", color: course.groundTop || "#ec4899", labelKo: "🏁 출발!", labelVi: "🏁 XUẤT PHÁT!" });
-      const obsList = (course.obstacles || []).slice().sort((a, b) => a.x - b.x);
-      // Build ground terrain segments & place each config-defined obstacle cleanly
-      for (const ob of obsList) {
-      if (ob.type === "slope") {
+    }
+    const obsList = (course.obstacles || []).slice().sort((a, b) => a.x - b.x);
+    for (const ob of obsList) {
+      if (!hasSegments && ob.type === "slope") {
         const startX = ob.x - ob.w / 2;
         if (startX > cursorX) addSlope(world, cursorX, curY, startX, curY, courseTheme);
         const endY = curY - (ob.rise || 70);
         addSlope(world, startX, curY, startX + ob.w, endY, courseTheme);
         const flatW = ob.flatAfter || 220;
         addSlope(world, startX + ob.w, endY, startX + ob.w + flatW, endY, courseTheme);
-        // Gentle downhill back to baseY
         addSlope(world, startX + ob.w + flatW, endY, startX + ob.w + flatW + 220, baseY, courseTheme);
         cursorX = startX + ob.w + flatW + 220;
         curY = baseY;
-      } else if (ob.type === "gap") {
-        const leftEdge = ob.x - ob.w / 2;
-        const rightEdge = ob.x + ob.w / 2;
-        if (leftEdge > cursorX) addSlope(world, cursorX, curY, leftEdge, curY, courseTheme);
-        const pitY = curY + (ob.depth || 74);
-        // Gentle shallow walls + soft jelly cushion at bottom (kid-friendly, never fatal!)
-        addSlope(world, leftEdge, curY, leftEdge + 26, pitY, courseTheme);
-        addSlope(world, leftEdge + 26, pitY, rightEdge - 26, pitY, courseTheme);
-        addSlope(world, rightEdge - 26, pitY, rightEdge, curY, courseTheme);
-        items.gaps.push({ x: ob.x, y: pitY - 8, w: ob.w - 40, h: 16, cooldown: 0 });
-        staticVisuals.push({ type: "gapCushion", x: ob.x, y: pitY - 8, w: ob.w - 40, h: 16 });
-        cursorX = rightEdge;
       } else {
-        // Ensure continuous floor underneath non-terrain obstacles
-        const neededEnd = ob.x + (ob.w || 100) + 120;
-        if (neededEnd > cursorX) {
-          addSlope(world, cursorX, curY, neededEnd, curY, courseTheme);
-          cursorX = neededEnd;
+        if (!hasSegments) {
+          const neededEnd = ob.x + (ob.w || 100) + 120;
+          if (neededEnd > cursorX) {
+            addSlope(world, cursorX, curY, neededEnd, curY, courseTheme);
+            cursorX = neededEnd;
+          }
         }
-        const yFloor = curY;
+        const yFloor = hasSegments ? sampleBuiltY(ob.x) : curY;
         if (ob.type === "step") {
           const count = ob.steps || 2;
           const stepW = ob.w || 64;
@@ -1147,18 +1207,19 @@
         }
       }
     }
-
-      // Final runway past finish line
+    if (!hasSegments) {
       addSlope(world, cursorX, curY, course.finishX + 360, curY, courseTheme);
     }
 
-    // Collectible stars from course data
+    // Collectible stars from course data (negative sy = offset above built terrain!)
     for (const [sx, sy] of (course.stars || [])) {
-      items.stars.push({ x: sx, y: sy, r: 15, taken: false });
+      const actualY = sy < 0 ? (sampleBuiltY(sx) + sy) : sy;
+      items.stars.push({ x: sx, y: actualY, r: 15, taken: false });
     }
     // 100% Kkoryong-Original Magic Dragon Eggs along the track!
     for (const [ex, ey] of (course.eggs || [])) {
-      items.eggs.push({ x: ex, y: ey, r: ITEM_CONFIG.eggRadius, taken: false, phase: Math.random() * Math.PI * 2 });
+      const actualY = ey < 0 ? (sampleBuiltY(ex) + ey) : ey;
+      items.eggs.push({ x: ex, y: actualY, r: ITEM_CONFIG.eggRadius, taken: false, phase: Math.random() * Math.PI * 2 });
     }
   }
 
@@ -2158,11 +2219,12 @@
       mode === "wheel" ||
       mode === "chaos" ||
       shapeKind === "spider" ||
+      shapeKind === "star" ||
       shapeKind === "triangle" ||
       shapeKind === "square"
     );
     if (isCenteredShape) {
-      const capR = mode === "wheel" ? LEG_ZONE_CONFIG.wheelRadiusMax : (shapeKind === "spider" ? 45 : LEG_ZONE_CONFIG.chaosRadiusMax);
+      const capR = mode === "wheel" ? LEG_ZONE_CONFIG.wheelRadiusMax : ((shapeKind === "spider" || shapeKind === "star") ? 45 : LEG_ZONE_CONFIG.chaosRadiusMax);
       const centered = resampled.map((s) => s.map((p) => ({ x: p.x - cx, y: p.y - cy })));
       let maxR = 1;
       for (const s of centered) {
@@ -2667,6 +2729,7 @@
       currentMode === "wheel" ||
       currentMode === "chaos" ||
       currentShapeKind === "spider" ||
+      currentShapeKind === "star" ||
       currentShapeKind === "triangle" ||
       currentShapeKind === "square"
     );
@@ -2717,8 +2780,8 @@
       legAStrokes = normStrokes;
       legBStrokes = [];
       World.add(world, [legA, pinA]);
-    } else if (currentShapeKind === "spider") {
-      // 🕷️ 6-Leg Spider / Gear: single centered multi-spoke rigid body preserving ALL 6+ radial legs!
+    } else if (currentShapeKind === "spider" || currentShapeKind === "star") {
+      // 🕷️ 6-Leg Spider / ⭐ Spiky Star Saw: single centered symmetric rigid body on front & back 3D axles!
       legAStrokes = normStrokes;
       legBStrokes = [];
       const builtA = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
@@ -3277,12 +3340,14 @@
       const chasePenaltyMult = (chaseCloud.slowSec > 0 || gapFallSlowSec > 0) ? CHASE_CLOUD_CONFIG.slowSpeedMult : 1.0;
       const combinedSegMult = segSpeedMult * chasePenaltyMult;
 
-      // Compute mode-specific real handicap multipliers (Spring beats Sticky, Legs/Spikes beat Ice & Wind! Jumbo & Rocket crush hazards!)
+      // Compute mode-specific real handicap multipliers (Spring beats Sticky, Star Saw beats Ice, Tank Square beats Wind, Legs/Spider beat Uphill & Water!)
       const stickyActive = onSticky && currentMode !== "spring" && turboActiveSec <= 0 && !isJumbo && !isRocket;
       const stickyOmegaMult = stickyActive ? OBSTACLE_CONFIG.sticky.omegaMult : 1.0;
       const stickySpeedMult = stickyActive ? 0.22 : 1.0;
-      const iceSpinMult = (onIce && !isRocket) ? (currentMode === "wheel" ? OBSTACLE_CONFIG.ice.wheelSpinMult : 1.25) : 1.0;
-      const iceGripMult = (onIce && !isJumbo && !isRocket) ? (currentMode === "wheel" ? OBSTACLE_CONFIG.ice.wheelGripMult : OBSTACLE_CONFIG.ice.legGripMult) : 1.0;
+      const iceSpinMult = (onIce && !isRocket) ? (currentMode === "wheel" ? OBSTACLE_CONFIG.ice.wheelSpinMult : currentShapeKind === "star" ? 1.18 : 1.25) : 1.0;
+      const iceGripMult = (onIce && !isJumbo && !isRocket)
+        ? (currentShapeKind === "star" ? 1.32 : currentMode === "wheel" ? OBSTACLE_CONFIG.ice.wheelGripMult : OBSTACLE_CONFIG.ice.legGripMult)
+        : 1.0;
 
       // Apply Jumbo Donut Rampage / Rainbow Bubble Rocket powerups!
       if (isJumbo) {
@@ -3430,6 +3495,18 @@
                 y: Math.min(chassis.velocity.y, CLIMB_CONFIG.wheelStepAssistY),
               });
               break;
+            } else if (sb.tag === "wallBlock" && chassis.velocity.x < 0.55 && strainBlockedSec >= 0.65) {
+              // Kid-safe anti-softlock slow struggle hop over hurdle walls (rivals surge ahead while wheel bumps over!)
+              climbAssistCooldown = CLIMB_CONFIG.climbCooldownSec * 2.2;
+              climbAssistCount += 1;
+              launchGraceTimer = Math.max(launchGraceTimer, 0.34);
+              Body.setVelocity(chassis, {
+                x: Math.max(chassis.velocity.x, 1.85),
+                y: Math.min(chassis.velocity.y, CLIMB_CONFIG.legClimbTorqueY * 1.05),
+              });
+              if (legA) Body.setVelocity(legA, { x: 1.85, y: CLIMB_CONFIG.legClimbTorqueY });
+              sfxBounce();
+              break;
             }
           }
         }
@@ -3573,10 +3650,11 @@
         }
       }
 
-      // ③ Sticky (끈끈이): ACTUALLY STICKS wheels/legs/chaos down to 0.42 max speed + gooey bubbles!
+      // ③ Sticky (끈끈이): Slows wheels/legs down into gooey squelch (~38 px/s) without ever soft-locking kids!
       if (stickyActive) {
+        const stickyCrawl = Math.max(0.62, Math.min(chassis.velocity.x * OBSTACLE_CONFIG.sticky.dampingX, Math.max(0.75, OBSTACLE_CONFIG.sticky.maxSpeed)));
         Body.setVelocity(chassis, {
-          x: Math.min(chassis.velocity.x * OBSTACLE_CONFIG.sticky.dampingX, OBSTACLE_CONFIG.sticky.maxSpeed),
+          x: stickyCrawl,
           y: Math.max(-0.6, chassis.velocity.y),
         });
         if (Math.random() < 0.36) {
@@ -3590,18 +3668,26 @@
         }
       }
 
-      // ③ Wind (바람): ACTUALLY PUSHES backward (Spring in mid-air gets blown back hard; Legs resist best!)
+      // ③ Wind (바람): ACTUALLY PUSHES backward (Tank Square cuts straight through wind! Spring in air gets blown back hard!)
       if (inWind && turboActiveSec <= 0) {
-        const airborne = legContactFrames <= 0;
-        const pushBack = currentMode === "spring" && airborne
-          ? OBSTACLE_CONFIG.wind.springAirPush
-          : currentMode === "legs"
-            ? OBSTACLE_CONFIG.wind.legPush
-            : OBSTACLE_CONFIG.wind.wheelPush;
-        Body.setVelocity(chassis, {
-          x: Math.max(-1.2, chassis.velocity.x - pushBack * timeScale),
-          y: chassis.velocity.y,
-        });
+        if (currentShapeKind === "square") {
+          // 🔲 Tank Square armored wind-breaker bonus!
+          Body.setVelocity(chassis, {
+            x: Math.max(chassis.velocity.x, 1.85),
+            y: chassis.velocity.y,
+          });
+        } else {
+          const airborne = legContactFrames <= 0;
+          const pushBack = currentMode === "spring" && airborne
+            ? OBSTACLE_CONFIG.wind.springAirPush
+            : currentMode === "legs"
+              ? OBSTACLE_CONFIG.wind.legPush
+              : OBSTACLE_CONFIG.wind.wheelPush;
+          Body.setVelocity(chassis, {
+            x: Math.max(0.55, chassis.velocity.x - pushBack * timeScale),
+            y: chassis.velocity.y,
+          });
+        }
       }
 
       // ③ Gap cushion (Courses 2/3 legacy jelly cushion)
@@ -3888,36 +3974,48 @@
           }
         }
 
-        // 🧠 V23 SMART TERRAIN-ADAPTIVE RIVAL AI (Rivals actually transform to match biomes — lazy players WILL lose!)
+        // 🧠 V27 SMART TERRAIN & OBSTACLE-ADAPTIVE RIVAL AI (Adapts across ALL 6 3D shapes!)
         if (!r.isGhost && r.stunSec <= 0) {
           let idealMode = "wheel";
+          let idealShapeHint = null;
           for (const seg of (courseItems.segments || [])) {
             if (r.x >= seg.x1 && r.x <= seg.x2) {
-              if (seg.type === "uphill" || seg.type === "water") idealMode = "legs";
-              else if (seg.type === "gap") idealMode = "spring";
-              else idealMode = "wheel";
+              if (seg.type === "uphill") { idealMode = "legs"; idealShapeHint = "hook"; }
+              else if (seg.type === "water") { idealMode = "legs"; idealShapeHint = "spider"; }
+              else if (seg.type === "gap") { idealMode = "spring"; idealShapeHint = "spring"; }
+              else { idealMode = "wheel"; }
               break;
             }
           }
+          for (const ice of courseItems.ices) {
+            if (Math.abs(r.x - ice.x) < ice.w * 0.55) { idealMode = "legs"; idealShapeHint = "star"; break; }
+          }
+          for (const wnd of courseItems.winds) {
+            if (Math.abs(r.x - wnd.x) < wnd.w * 0.55) { idealMode = "chaos"; idealShapeHint = "square"; break; }
+          }
           for (const st of courseItems.stickies) {
-            if (Math.abs(r.x - st.x) < st.w * 0.55) { idealMode = "spring"; break; }
+            if (Math.abs(r.x - st.x) < st.w * 0.55) { idealMode = "spring"; idealShapeHint = "spring"; break; }
           }
           for (const z of courseItems.zones) {
             if (r.x > z.x1 && r.x < z.x2) {
-              if (z.type === "wall") idealMode = "spring";
-              else if (z.type === "stairs") idealMode = "legs";
+              if (z.type === "wall") { idealMode = "spring"; idealShapeHint = "spring"; }
+              else if (z.type === "stairs") { idealMode = "legs"; idealShapeHint = "hook"; }
             }
           }
-          if (r.mode !== idealMode) {
+          const needsSwap = (r.mode !== idealMode) || (idealShapeHint && r.shapeKind !== idealShapeHint && r.aiTier === "ace");
+          if (needsSwap) {
             r.aiAdaptTimer = (r.aiAdaptTimer || 0) - effDt;
             if (r.aiAdaptTimer <= 0) {
               r.mode = idealMode;
-              // Pick a lively varied 3D shape matching the adapted mode (spider / 180° hook / longleg / triangle / square / star / wheel / spring!)
-              if (idealMode === "legs") {
-                const legChoices = ["spider", "hook", "longleg"];
+              if (idealShapeHint) {
+                r.shapeKind = idealShapeHint;
+              } else if (idealMode === "legs") {
+                const legChoices = ["spider", "hook", "longleg", "star"];
                 r.shapeKind = legChoices[Math.floor(Math.random() * legChoices.length)];
               } else if (idealMode === "spring") {
                 r.shapeKind = "spring";
+              } else if (idealMode === "chaos") {
+                r.shapeKind = "square";
               } else {
                 const rollChoices = r.aiTier === "ace"
                   ? ["wheel", "wheel", "square"]
@@ -4975,9 +5073,13 @@
     if (use3D) {
       rctx.clearRect(0, 0, W, H);
       const modeColor3D = (MODE_CONFIG[currentMode] || MODE_CONFIG.chaos).color;
-      const legFill3D = (currentMode === "wheel" || currentMode === "spring")
-        ? modeColor3D
-        : CHARS[playerCharId].legColor;
+      const legFill3D = currentShapeKind === "star"
+        ? "#eab308"
+        : currentShapeKind === "square"
+          ? "#ec4899"
+          : (currentMode === "wheel" || currentMode === "spring")
+            ? modeColor3D
+            : CHARS[playerCharId].legColor;
       window.KKORYONG_3D.render({
         W,
         H,
@@ -6604,6 +6706,7 @@
       if (raceFinished) return;
       const key = btn.dataset.preset;
       if (PRESETS[key]) {
+        document.querySelectorAll(".preset-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.preset === key));
         attachStrokes(getPresetStrokes(key), true, PRESET_MODE_MAP[key] || null, PRESET_SHAPE_MAP[key] || null);
       }
     });

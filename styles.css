@@ -452,15 +452,16 @@ html, body {
 }
 
 .arcade-shell.is-racing .preset-grid {
-  gap: 6px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
 }
 
 .arcade-shell.is-racing .preset-btn {
   flex-direction: row;
   justify-content: center;
-  gap: 4px;
-  padding: 6px 8px;
-  font-size: 12px;
+  gap: 3px;
+  padding: 6px 5px;
+  font-size: 11.5px;
   border-radius: 11px;
   background: #ffffff;
   border-color: #e2e8f0;
@@ -1187,7 +1188,7 @@ html, body {
 
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
 }
 
@@ -1207,10 +1208,11 @@ html, body {
   transition: transform 0.1s ease, border-color 0.14s ease;
 }
 
-.preset-btn:hover, .preset-btn:active {
+.preset-btn:hover, .preset-btn:active, .preset-btn.is-active {
   border-color: var(--pink);
   background: #fdf2f8;
-  transform: scale(0.97);
+  box-shadow: 0 2px 8px rgba(236, 72, 153, 0.22);
+  transform: scale(0.98);
 }
 
 .char-grid {
