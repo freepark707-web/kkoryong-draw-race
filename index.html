@@ -66,8 +66,9 @@
         <button type="button" id="btn-clear-ghost" class="ghost-clear-btn" aria-label="Close">✕</button>
       </div>
 
-      <!-- Main Physics Race Canvas -->
+      <!-- Main Physics Race Canvas (True 2.5D Three.js WebGL World + Transparent HUD Overlay) -->
       <section class="stage-wrap">
+        <canvas id="race-gl-canvas" class="race-gl-canvas" width="540" height="360"></canvas>
         <canvas id="race-canvas" width="540" height="360"></canvas>
         <div id="tension-vignette" class="tension-vignette" aria-hidden="true" hidden></div>
         <div id="rank-hud" class="rank-hud" hidden>
@@ -190,6 +191,8 @@
     </main>
 
     <script src="vendor/matter.min.js"></script>
+    <script src="vendor/three.min.js"></script>
+    <script src="renderer3d.js"></script>
     <script src="game.js"></script>
   </body>
 </html>

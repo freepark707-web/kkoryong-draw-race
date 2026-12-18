@@ -599,10 +599,22 @@ html, body {
   background: #f1f5f9;
 }
 
-#race-canvas {
+.race-gl-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  z-index: 1;
+}
+
+#race-canvas {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent;
 }
 
 /* Trailing Tension Vignette + Live Rank HUD + Final Spurt */

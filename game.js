@@ -2741,6 +2741,9 @@
     addBox(world, -30, 180, 60, 480, "#94a3b8", "#475569", "wall");
 
     buildCourseFromData(COURSES[courseIdx], world, courseItems);
+    if (window.KKORYONG_3D && window.KKORYONG_3D.isReady()) {
+      window.KKORYONG_3D.syncCourse(COURSES[courseIdx], staticVisuals, courseItems, movingBlocks, lang);
+    }
 
     // Player Chassis (Keeps official Kkoryong upright & bouncy!)
     chassis = Bodies.rectangle(110, 240, CHASSIS_W, CHASSIS_H, {
@@ -4806,7 +4809,78 @@
     const refFloorY = chassis ? sampleTerrainY(chassis.position.x) : 300;
     const horizonY = (refFloorY - camY) * activeZoom + 20;
 
-    // Lush 3-Theme Storybook Multi-Layer Parallax Background!
+    const use3D = Boolean(window.KKORYONG_3D && window.KKORYONG_3D.isReady());
+    if (use3D) {
+      rctx.clearRect(0, 0, W, H);
+      const modeColor3D = (MODE_CONFIG[currentMode] || MODE_CONFIG.chaos).color;
+      const legFill3D = (currentMode === "wheel" || currentMode === "spring")
+        ? modeColor3D
+        : CHARS[playerCharId].legColor;
+      window.KKORYONG_3D.render({
+        W,
+        H,
+        dpr: stageDpr,
+        playerX: chassis ? chassis.position.x : 110,
+        playerY: chassis ? chassis.position.y : 240,
+        floorUnderPlayerY: refFloorY,
+        hubOffsetY: currentHubOffsetY,
+        chassisAngle: chassis ? chassis.angle : 0,
+        playerCharId,
+        charImages,
+        rivals,
+        presets: PRESETS,
+        modeConfig: MODE_CONFIG,
+        sampleTerrainY,
+        legAStrokes,
+        legBStrokes,
+        currentMode,
+        currentShapeKind,
+        legColor: legFill3D,
+        legBackColor: CHARS[playerCharId].color,
+        legAAngle: legA ? legA.angle : 0,
+        legBAngle: legB ? legB.angle : 0,
+        legBPhaseOffset,
+        springSquash,
+        strainIntensity,
+        isJumbo: activeItemType === "jumbo" && activeItemSec > 0,
+        isRocket: activeItemType === "rocket" && activeItemSec > 0,
+        raceStarted,
+        raceFinished,
+        playerWon,
+        winCeremonySec,
+        shakeTime,
+        chaseCloud,
+        particles,
+      });
+
+      // Projected 2D Comic Speech Bubble cleanly anchored right above 3D Kkoryong!
+      const bubbleText3D = isStraining
+        ? (lang === "vi" ? "Ư ư… cố lên!" : lang === "ko" ? "끙끙… 힘내라!" : "끙끙…! · Ư ư…!")
+        : (speechBubble.timer > 0 ? speechBubble.text : "");
+      if (bubbleText3D && chassis) {
+        const proj = window.KKORYONG_3D.projectToScreen(chassis.position.x, chassis.position.y - 68, W, H);
+        if (proj) {
+          rctx.save();
+          rctx.font = "800 12px 'Pretendard', sans-serif";
+          const tw = rctx.measureText(bubbleText3D).width + 22;
+          const bx = Math.max(tw * 0.5 + 8, Math.min(W - tw * 0.5 - 8, proj.x));
+          const by = Math.max(58, Math.min(H - 40, proj.y));
+          rctx.fillStyle = isStraining ? "#fef2f2" : "rgba(255,255,255,0.96)";
+          rctx.strokeStyle = isStraining ? "#ef4444" : "#ec4899";
+          rctx.lineWidth = 2.2;
+          rctx.beginPath();
+          rctx.roundRect(bx - tw / 2, by - 16, tw, 28, 13);
+          rctx.fill();
+          rctx.stroke();
+          rctx.fillStyle = isStraining ? "#b91c1c" : "#271f3e";
+          rctx.textAlign = "center";
+          rctx.textBaseline = "middle";
+          rctx.fillText(bubbleText3D, bx, by - 2);
+          rctx.restore();
+        }
+      }
+    } else {
+    // Lush 3-Theme Storybook Multi-Layer Parallax Background (2D fallback if WebGL unavailable)
     renderRichBackground(W, H, course, horizonY);
 
     // World camera transform (expanded Retina cinema zoom + 1st-place celebration zoom-in!)
@@ -5763,6 +5837,7 @@
     }
 
     rctx.restore();
+    } // end 2D fallback world render
 
     // ④ Dynamic Manga Comic Speed Lines (Downhill Wheel Zoom / Comeback Turbo / Rocket / Jumbo!)
     if (raceStarted && !raceFinished && speedLinesActive) {
@@ -6476,6 +6551,7 @@
         inWater,
         waterCount: (courseItems.waters || []).length,
         biomeGateCount: (courseItems.biomeGates || []).length,
+        is3DReady: Boolean(window.KKORYONG_3D && window.KKORYONG_3D.isReady()),
         climbAssistCount,
         activeItemType,
         activeItemSec: Number(activeItemSec.toFixed(2)),
@@ -6577,6 +6653,9 @@
     }
   } catch (_) {}
 
+  if (window.KKORYONG_3D) {
+    window.KKORYONG_3D.init(document.getElementById("race-gl-canvas"));
+  }
   initCourse(courseIdx);
   requestAnimationFrame(loop);
 })();
