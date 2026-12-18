@@ -203,17 +203,17 @@
     next();
   }
 
-  // ===== MOVEMENT MODE CONFIG (Exposed for easy tuning: window.KKORYONG_DRAW_RACE.config) =====
+  // ===== MOVEMENT MODE CONFIG (Cozy comedic pace — ZERO bouncing except Spring!) =====
   const MODE_CONFIG = {
     wheel: {
       id: "wheel",
       icon: "⭕",
       color: "#0ea5e9",
       label: { both: "⭕ 바퀴! · Bánh xe!", ko: "⭕ 바퀴!", vi: "⭕ Bánh xe!" },
-      speed: 5.9,
-      motorOmega: 0.20,
-      traction: 0.0054,
-      restitution: 0.04,
+      speed: 3.1,
+      motorOmega: 0.115,
+      traction: 0.0029,
+      restitution: 0.0,
       friction: 0.96,
       jumpImpulse: 0,
       jumpIntervalMs: 0,
@@ -226,13 +226,13 @@
       icon: "🌀",
       color: "#a855f7",
       label: { both: "🌀 스프링! · Lò xo!", ko: "🌀 스프링!", vi: "🌀 Lò xo!" },
-      speed: 5.2,
-      motorOmega: 0.04,
-      traction: 0.0034,
-      restitution: 0.48,
+      speed: 2.75,
+      motorOmega: 0.03,
+      traction: 0.0020,
+      restitution: 0.42,
       friction: 0.72,
-      jumpImpulse: 8.8,
-      jumpIntervalMs: 650,
+      jumpImpulse: 7.4,
+      jumpIntervalMs: 820,
       strideForce: 0,
       strideIntervalMs: 0,
       strideLift: 0,
@@ -242,27 +242,27 @@
       icon: "🦵",
       color: "#10b981",
       label: { both: "🦵 다리! · Đôi chân!", ko: "🦵 다리!", vi: "🦵 Đôi chân!" },
-      speed: 4.9,
-      motorOmega: 0.145,
-      traction: 0.0040,
-      restitution: 0.06,
-      friction: 1.0,
+      speed: 2.75,
+      motorOmega: 0.09,
+      traction: 0.0032,
+      restitution: 0.0,
+      friction: 0.24,
       jumpImpulse: 0,
       jumpIntervalMs: 0,
-      strideForce: 0.0058,
+      strideForce: 0.0040,
       strideIntervalMs: 320,
-      strideLift: 2.35,
+      strideLift: 0,
     },
     chaos: {
       id: "chaos",
       icon: "💥",
       color: "#f97316",
       label: { both: "💥 카오스! · Hỗn loạn!", ko: "💥 카오스!", vi: "💥 Hỗn loạn!" },
-      speed: 3.5,
-      motorOmega: 0.16,
-      traction: 0.0038,
-      restitution: 0.26,
-      friction: 0.90,
+      speed: 2.05,
+      motorOmega: 0.13,
+      traction: 0.0028,
+      restitution: 0.0,
+      friction: 0.92,
       jumpImpulse: 0,
       jumpIntervalMs: 0,
       strideForce: 0,
@@ -317,12 +317,12 @@
     ],
   };
 
-  // ===== ① LEG ZONE CONFIG (Strictly keeps drawn shapes BELOW character's feet!) =====
+  // ===== ① LEG ZONE CONFIG (Hip/pelvis pivot BEHIND Kkoryong — character ALWAYS on top!) =====
   const LEG_ZONE_CONFIG = {
-    hubOffsetY: 18,        // Foot-level anchor for legs & spring (extends downward only!)
-    wheelHubOffsetY: 36,   // Lower anchor for rotating wheel/chaos so top edge stays under feet
-    maxWidth: 76,          // Hard horizontal bound of drawn leg area
-    maxHeight: 48,         // Hard vertical bound strictly below feet
+    hubOffsetY: 8,         // Pelvis/hip pivot for legs & spring (swings naturally from hips!)
+    wheelHubOffsetY: 16,   // Pelvis pivot for rotating wheel/chaos (spins around hips behind character!)
+    maxWidth: 74,          // Hard horizontal bound of drawn leg area
+    maxHeight: 46,         // Hard vertical bound strictly below hips
     wheelRadiusMax: 30,    // Hard max radius for circular wheel
     chaosRadiusMax: 30,    // Hard max radius for rotating chaos polygon
   };
@@ -330,7 +330,7 @@
   // ===== ② CHARACTER STRAIN ("끙끙 상태") CONFIG =====
   const STRAIN_CONFIG = {
     triggerSec: 0.45,      // Blocked/slow duration before entering 끙끙 state
-    speedThreshold: 1.05,  // Forward vx below this counts as struggling
+    speedThreshold: 0.85,  // Forward vx below this counts as struggling
     rampSec: 0.95,         // Fast visible ramp to full crimson blush & shiver
     recoverRate: 2.6,      // Recovery speed once moving forward again
     shakeAmpPx: 5.5,       // Clearly visible cute body shiver
@@ -339,23 +339,23 @@
     maxBlushAlpha: 0.78,   // Vivid comic crimson face tint at peak strain!
     sweatIntervalMs: 210,  // Flying blue sweat droplets + steam puffs
     gruntIntervalMs: 740,  // Cute WebAudio "끙~!" interval
-    autoHopSec: 3.4,       // Kid-safe friendly hop if stuck too long
+    autoHopSec: 3.6,       // Kid-safe friendly hop if stuck too long
   };
 
-  // ===== ③ OBSTACLE / TRAP CONFIG (9 kid-friendly types, all data-driven!) =====
+  // ===== ③ OBSTACLE / TRAP CONFIG (9 kid-friendly types, tuned for fun visible reactions!) =====
   const OBSTACLE_CONFIG = {
-    step:   { ko: "턱",         vi: "Bậc",       fill: "#fb923c", stroke: "#ea580c", friction: 0.98, restitution: 0.05 },
-    slope:  { ko: "경사",       vi: "Dốc",       fill: "#34d399", stroke: "#059669", friction: 0.95, restitution: 0.05 },
-    wall:   { ko: "벽",         vi: "Tường",     fill: "#f472b6", stroke: "#db2777", friction: 0.95, restitution: 0.08 },
-    gap:    { ko: "틈",         vi: "Hố nhỏ",    fill: "#c084fc", stroke: "#9333ea", cushionBoostY: -8.8 },
-    ice:    { ko: "미끄럼",     vi: "Trượt băng",fill: "#7dd3fc", stroke: "#0284c7", friction: 0.03, slipBoostX: 0.0016 },
-    sticky: { ko: "끈끈이",     vi: "Dính",      fill: "#f59e0b", stroke: "#b45309", dampingX: 0.85, maxSpeed: 1.6 },
-    bounce: { ko: "통통이",     vi: "Nhún",      fill: "#10b981", stroke: "#047857", boostY: -11.4 },
-    wind:   { ko: "바람",       vi: "Gió",       fill: "#38bdf8", stroke: "#0369a1", defaultForceX: -0.0022 },
+    step:   { ko: "턱",         vi: "Bậc",       fill: "#fb923c", stroke: "#ea580c", friction: 0.98, restitution: 0.02 },
+    slope:  { ko: "경사",       vi: "Dốc",       fill: "#34d399", stroke: "#059669", friction: 0.95, restitution: 0.02 },
+    wall:   { ko: "벽",         vi: "Tường",     fill: "#f472b6", stroke: "#db2777", friction: 0.95, restitution: 0.02 },
+    gap:    { ko: "틈",         vi: "Hố nhỏ",    fill: "#c084fc", stroke: "#9333ea", cushionBoostY: -8.6 },
+    ice:    { ko: "미끄럼",     vi: "Trượt băng",fill: "#7dd3fc", stroke: "#0284c7", friction: 0.02, slipBoostX: 0.0008 },
+    sticky: { ko: "끈끈이",     vi: "Dính",      fill: "#f59e0b", stroke: "#b45309", dampingX: 0.78, maxSpeed: 0.65 },
+    bounce: { ko: "통통이",     vi: "Nhún",      fill: "#10b981", stroke: "#047857", boostY: -10.8 },
+    wind:   { ko: "바람",       vi: "Gió",       fill: "#38bdf8", stroke: "#0369a1", defaultForceX: -0.0028 },
     moving: { ko: "움직이는블록", vi: "Khối chạy", fill: "#a78bfa", stroke: "#6d28d9", friction: 0.98 },
   };
 
-  // Declarative course definitions (Longer thrilling courses + escalating obstacles covering all 9 types!)
+  // Declarative course definitions (Long cozy comedic races ~35-50s + escalating obstacles!)
   const COURSE_DATA = [
     {
       id: "rainbow",
@@ -365,7 +365,7 @@
       skyBot: "#fef9c3",
       groundTop: "#34d399",
       groundBody: "#059669",
-      rivalSpeed: 238,
+      rivalSpeed: 128,
       obstacles: [
         { type: "step",   x: 920,  w: 64,  h: 26, steps: 2 },
         { type: "ice",    x: 1840, w: 360, h: 14 },
@@ -382,12 +382,12 @@
       skyBot: "#fef3c7",
       groundTop: "#f472b6",
       groundBody: "#db2777",
-      rivalSpeed: 254,
+      rivalSpeed: 138,
       obstacles: [
         { type: "sticky", x: 1020, w: 280, h: 14 },
-        { type: "wind",   x: 2220, w: 360, h: 150, forceX: -0.0024 },
+        { type: "wind",   x: 2220, w: 360, h: 150, forceX: -0.0028 },
         { type: "wall",   x: 3420, w: 46,  h: 72 },
-        { type: "moving", x: 4580, w: 130, h: 20, axis: "y", range: 34, speedHz: 0.55 },
+        { type: "moving", x: 4580, w: 130, h: 20, axis: "y", range: 34, speedHz: 0.5 },
       ],
       stars: [[520, 255], [1040, 235], [2240, 230], [3420, 185], [4580, 185], [5280, 245]],
     },
@@ -399,12 +399,12 @@
       skyBot: "#fde68a",
       groundTop: "#8b5cf6",
       groundBody: "#6d28d9",
-      rivalSpeed: 270,
+      rivalSpeed: 148,
       obstacles: [
         { type: "gap",    x: 960,  w: 160, depth: 74 },
         { type: "sticky", x: 1960, w: 270, h: 14 },
-        { type: "wind",   x: 3020, w: 340, h: 150, forceX: -0.0026 },
-        { type: "moving", x: 4080, w: 130, h: 20, axis: "x", range: 64, speedHz: 0.5 },
+        { type: "wind",   x: 3020, w: 340, h: 150, forceX: -0.0030 },
+        { type: "moving", x: 4080, w: 130, h: 20, axis: "x", range: 64, speedHz: 0.45 },
         { type: "wall",   x: 5040, w: 48,  h: 76 },
         { type: "bounce", x: 5620, w: 90,  h: 18 },
       ],
@@ -715,6 +715,7 @@
   let swapCount = 0;
   let legContactFrames = 0;
   let stuckTimer = 0;
+  let launchGraceTimer = 0;
   let speechBubble = { text: "", timer: 0 };
 
   let courseItems = { stars: [], trampolines: [], boosters: [], ceilings: [], zones: [] };
@@ -979,6 +980,22 @@
     }
     const absTurn = Math.abs(netTurn);
 
+    // Count sharp corners (turns >= 72°) — separates sharp triangles/squares from smooth circles!
+    let sharpCorners = 0;
+    let prevSegAng = null;
+    for (let i = 1; i < pts.length; i += 1) {
+      const dx = pts[i].x - pts[i - 1].x;
+      const dy = pts[i].y - pts[i - 1].y;
+      if (Math.hypot(dx, dy) < 10) continue;
+      const a = Math.atan2(dy, dx);
+      if (prevSegAng !== null) {
+        let d = Math.abs(a - prevSegAng);
+        if (d > Math.PI) d = Math.PI * 2 - d;
+        if (d >= 1.25) sharpCorners += 1;
+      }
+      prevSegAng = a;
+    }
+
     const features = {
       aspect: Number(aspect.toFixed(2)),
       closeRatio: Number(closeRatio.toFixed(2)),
@@ -987,16 +1004,23 @@
       downProngs,
       radialCV: Number(radialCV.toFixed(2)),
       netTurnDeg: Math.round((absTurn * 180) / Math.PI),
+      sharpCorners,
     };
 
-    // 1) Forgiving hand-drawn circle / oval -> WHEEL (even if slightly open or wobbly!)
-    const isLoopShape = absTurn >= 3.1 && closeRatio <= 0.58 && aspect >= 0.5 && aspect <= 2.0 && radialCV <= 0.48;
-    if (isLoopShape && xReversals <= 3 && yReversals <= 3) {
+    // 1) Forgiving hand-drawn circle / oval -> WHEEL (smooth loop, NOT a sharp triangle/square!)
+    const isClosedPolygon = closeRatio <= 0.45 && absTurn >= 3.1;
+    const isSmoothWheel = absTurn >= 3.1 && closeRatio <= 0.58 && aspect >= 0.52 && aspect <= 1.95
+      && radialCV <= 0.24 && sharpCorners <= 1 && xReversals <= 3 && yReversals <= 3;
+    if (isSmoothWheel) {
       return { mode: "wheel", features };
     }
-    // 2) True zig-zag / multi-loop coil -> SPRING (requires real repeated back-and-forth reversals!)
-    const isTallZigZag = height >= width * 0.92 && xReversals >= 3 && closeRatio > 0.35;
-    const isDenseCoil = xReversals >= 4 || (xReversals >= 3 && yReversals >= 4);
+    // Sharp closed polygons (triangle △, square □, diamond ◇) -> CHAOS (clunky tumbling, NEVER spring!)
+    if (isClosedPolygon) {
+      return { mode: "chaos", features };
+    }
+    // 2) True OPEN zig-zag / multi-loop coil -> SPRING (requires open stroke + repeated back-and-forth!)
+    const isTallZigZag = closeRatio > 0.45 && height >= width * 0.92 && xReversals >= 3;
+    const isDenseCoil = closeRatio > 0.45 && xReversals >= 4;
     if (isTallZigZag || isDenseCoil) {
       return { mode: "spring", features };
     }
@@ -1283,16 +1307,15 @@
       pinB = builtB.pin;
       World.add(world, [legA, legB, pinA, pinB]);
     } else {
-      // Chaos: raw clunky compound polygon spinning neatly below feet
+      // Chaos: single raw polygon rotating cleanly around Kkoryong's pelvis (shows EXACT drawn △ / □ shape!)
       legAStrokes = normStrokes;
-      legBStrokes = normStrokes;
+      legBStrokes = [];
       const builtA = createMultiStrokeLeg(hubX, hubY, normStrokes, 0, modeCfg, currentHubOffsetY);
-      const builtB = createMultiStrokeLeg(hubX, hubY, normStrokes, Math.PI, modeCfg, currentHubOffsetY);
       legA = builtA.body;
       pinA = builtA.pin;
-      legB = builtB.body;
-      pinB = builtB.pin;
-      World.add(world, [legA, legB, pinA, pinB]);
+      legB = null;
+      pinB = null;
+      World.add(world, [legA, pinA]);
     }
 
     // Reset mode & strain timers on swap
@@ -1424,6 +1447,7 @@
     swapCount = 0;
     legContactFrames = 0;
     stuckTimer = 0;
+    launchGraceTimer = 0;
     speechBubble = { text: "", timer: 0 };
     const startRivalMode = RIVAL_CONFIG.modes[Math.floor(Math.random() * RIVAL_CONFIG.modes.length)];
     rivalState = {
@@ -1504,7 +1528,7 @@
       Body.setAngularVelocity(chassis, chassis.angularVelocity + uprightForce);
 
       if (currentMode === "wheel") {
-        // ⭕ WHEEL MODE: Smooth, high-speed, low-bounce circular rolling!
+        // ⭕ WHEEL MODE: Silky-smooth grounded circular rolling (ZERO bouncing!)
         const targetW = mCfg.motorOmega * timeScale;
         Body.setAngularVelocity(legA, legA.angularVelocity * 0.45 + targetW * 0.55);
         if (legContactFrames > 0) {
@@ -1512,19 +1536,17 @@
           if (chassis.velocity.x < mCfg.speed) {
             Body.applyForce(chassis, chassis.position, { x: mCfg.traction * timeScale, y: 0 });
           }
-          // Dampen vertical jitter so wheel glides silky-smooth
-          if (chassis.velocity.y < -1.2 && courseItems.trampolines.every((trp) => trp.cooldown <= 0)) {
-            Body.setVelocity(chassis, { x: chassis.velocity.x, y: chassis.velocity.y * 0.78 });
+          if (chassis.velocity.y < -0.5 && courseItems.trampolines.every((trp) => trp.cooldown <= 0) && courseItems.gaps.every((gp) => gp.cooldown <= 0)) {
+            Body.setVelocity(chassis, { x: chassis.velocity.x, y: chassis.velocity.y * 0.45 });
           }
         }
       } else if (currentMode === "spring") {
-        // 🌀 SPRING MODE: Keep coil upright & fire periodic bouncy BOING jumps!
+        // 🌀 SPRING MODE: The ONLY mode that boing-jumps periodically!
         const coilUpright = -legA.angle * 0.22 - legA.angularVelocity * 0.35;
         Body.setAngularVelocity(legA, legA.angularVelocity + coilUpright);
         springTimerMs -= effMs;
         springSquash *= Math.exp(-effDt * 8);
 
-        // Coiling compression animation right before jump
         if (springTimerMs > 0 && springTimerMs < 150 && legContactFrames > 0) {
           springSquash = Math.min(0.32, (150 - springTimerMs) / 450);
         }
@@ -1537,7 +1559,7 @@
             springTimerMs = mCfg.jumpIntervalMs;
             springSquash = 0;
             springJumpCount += 1;
-            const fwd = Math.min(mCfg.speed, Math.max(chassis.velocity.x + 2.2, 5.0));
+            const fwd = Math.min(mCfg.speed, Math.max(chassis.velocity.x + 1.1, 2.4));
             Body.setVelocity(chassis, { x: fwd, y: -mCfg.jumpImpulse });
             Body.setVelocity(legA, { x: fwd, y: -mCfg.jumpImpulse });
             sfxBounce();
@@ -1545,51 +1567,57 @@
           }
         }
       } else if (currentMode === "legs") {
-        // 🦵 LEGS MODE: Alternating left/right walking gait with rhythmic step lift!
+        // 🦵 LEGS MODE: Grounded alternating hip-pivot walking (ZERO bouncing!)
         strideTimerMs -= effMs;
         if (strideTimerMs <= 0) {
           strideTimerMs = mCfg.strideIntervalMs;
           stridePhase = -stridePhase;
           if (legContactFrames > 0 && !isDrawing) {
             legStepCount += 1;
-            // Rhythmic alternating footstep impulse (forward + crisp step hop)
-            const nextVx = Math.min(mCfg.speed, Math.max(chassis.velocity.x + 1.15, 3.6));
-            Body.setVelocity(chassis, { x: nextVx, y: Math.min(chassis.velocity.y, -mCfg.strideLift) });
+            const nextVx = Math.min(mCfg.speed, Math.max(chassis.velocity.x + 0.9, 2.2));
+            Body.setVelocity(chassis, { x: nextVx, y: Math.max(0, chassis.velocity.y) });
             Body.applyForce(chassis, chassis.position, { x: mCfg.strideForce * timeScale, y: 0 });
             sfxStep();
-            spawnParticles(chassis.position.x - 6, chassis.position.y + currentLegRadius * 0.7, mCfg.color, 5);
+            spawnParticles(chassis.position.x - 6, chassis.position.y + currentLegRadius * 0.7, mCfg.color, 4);
           }
         }
-        // Drive alternating front/back legs in opposing walking pendulum cadence
-        const targetAngA = stridePhase * 0.72;
-        const targetAngB = -stridePhase * 0.72;
-        Body.setAngularVelocity(legA, (targetAngA - legA.angle) * 0.28 * timeScale);
-        if (legB) Body.setAngularVelocity(legB, (targetAngB - legB.angle) * 0.28 * timeScale);
+        // Alternating hip-pivot walking pendulum (gentle & grounded — ZERO pole-vaulting!)
+        const targetAngA = stridePhase * 0.28;
+        const targetAngB = -stridePhase * 0.28;
+        const wA = Math.max(-0.08, Math.min(0.08, (targetAngA - legA.angle) * 0.14)) * timeScale;
+        const wB = legB ? Math.max(-0.08, Math.min(0.08, (targetAngB - legB.angle) * 0.14)) * timeScale : 0;
+        Body.setAngularVelocity(legA, wA);
+        if (legB) Body.setAngularVelocity(legB, wB);
         if (legContactFrames > 0) {
           legContactFrames -= 1;
           if (chassis.velocity.x < mCfg.speed) {
-            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * timeScale, y: -0.0004 * timeScale });
+            Body.applyForce(chassis, chassis.position, { x: mCfg.traction * timeScale, y: 0 });
+          }
+          if (chassis.velocity.y < -0.5 && launchGraceTimer <= 0) {
+            Body.setVelocity(chassis, { x: chassis.velocity.x, y: chassis.velocity.y * 0.35 });
           }
         }
       } else {
-        // 💥 CHAOS MODE: Raw drawn polygon tumbling & rattling unpredictably!
+        // 💥 CHAOS MODE: Grounded clunky hip-pivot polygon tumbling (ZERO bouncing into air!)
         const targetW = mCfg.motorOmega * timeScale;
-        Body.setAngularVelocity(legA, legA.angularVelocity * 0.55 + targetW * 0.45);
-        if (legB) Body.setAngularVelocity(legB, legB.angularVelocity * 0.55 + targetW * 0.45);
+        Body.setAngularVelocity(legA, legA.angularVelocity * 0.45 + targetW * 0.55);
+        if (legB) Body.setAngularVelocity(legB, legB.angularVelocity * 0.45 + targetW * 0.55);
         chaosRattleTimer -= effMs;
         if (legContactFrames > 0) {
           legContactFrames -= 1;
           if (chassis.velocity.x < mCfg.speed) {
-            const gripPush = mCfg.traction * (0.75 + currentLegRadius / 72);
-            Body.applyForce(chassis, chassis.position, { x: gripPush * timeScale, y: -0.00045 * timeScale });
+            const gripPush = mCfg.traction * (0.82 + currentLegRadius / 72);
+            Body.applyForce(chassis, chassis.position, { x: gripPush * timeScale, y: 0 });
           }
-          // Clunky uneven rattle jostle when polygon corners hit terrain
           if (chaosRattleTimer <= 0 && !isDrawing) {
-            chaosRattleTimer = 240 + Math.random() * 200;
+            chaosRattleTimer = 340 + Math.random() * 240;
             Body.setVelocity(chassis, {
-              x: Math.max(0.8, chassis.velocity.x + (Math.random() - 0.1) * 0.9),
-              y: Math.min(chassis.velocity.y, -1.5 - Math.random() * 1.6),
+              x: Math.min(mCfg.speed, Math.max(0.85, chassis.velocity.x + 0.35 + (Math.random() - 0.3) * 0.35)),
+              y: Math.max(0, chassis.velocity.y),
             });
+          }
+          if (chassis.velocity.y < -0.5 && launchGraceTimer <= 0) {
+            Body.setVelocity(chassis, { x: chassis.velocity.x, y: chassis.velocity.y * 0.35 });
           }
         }
       }
@@ -1652,6 +1680,7 @@
         stuckTimer += effDt;
         if (stuckTimer > STRAIN_CONFIG.autoHopSec) {
           stuckTimer = 0;
+          launchGraceTimer = 0.7;
           Body.setVelocity(chassis, { x: 2.6, y: -5.2 });
         }
       } else {
@@ -1714,15 +1743,18 @@
         if (gp.cooldown > 0) gp.cooldown -= effDt;
         if (gp.cooldown <= 0 && Math.abs(chassis.position.x - gp.x) < gp.w * 0.55 && Math.abs(chassis.position.y - gp.y) < 74) {
           gp.cooldown = 0.65;
+          launchGraceTimer = 0.85;
           Body.setVelocity(chassis, { x: Math.max(chassis.velocity.x, 3.8), y: OBSTACLE_CONFIG.gap.cushionBoostY });
           sfxBounce();
           spawnParticles(gp.x, gp.y - 6, OBSTACLE_CONFIG.gap.fill, 14);
         }
       }
 
-      // Prevent wild accidental upward launches (allow spring mode's jumpImpulse + trampolines)
-      const maxUpVel = currentMode === "spring" ? -(MODE_CONFIG.spring.jumpImpulse + 1.2) : -7.6;
-      if (chassis.velocity.y < maxUpVel && courseItems.trampolines.every((trp) => trp.cooldown <= 0) && courseItems.gaps.every((gp) => gp.cooldown <= 0)) {
+      if (launchGraceTimer > 0) launchGraceTimer = Math.max(0, launchGraceTimer - effDt);
+
+      // Strictly ZERO vertical hopping/bouncing unless mode === "spring" or launched by trampoline/gap/autoHop!
+      const maxUpVel = currentMode === "spring" ? -(MODE_CONFIG.spring.jumpImpulse + 1.2) : -1.55;
+      if (launchGraceTimer <= 0 && chassis.velocity.y < maxUpVel) {
         Body.setVelocity(chassis, { x: chassis.velocity.x, y: maxUpVel });
       }
 
@@ -1735,6 +1767,19 @@
 
     Engine.update(engine, Math.max(2, effDt * 1000));
 
+    // Post-step anti-bounce clamp for non-spring modes (allows smooth step/slope climb, zero air hops!)
+    if (legA && currentMode !== "spring" && launchGraceTimer <= 0) {
+      if (chassis.velocity.y < -1.55) {
+        Body.setVelocity(chassis, { x: chassis.velocity.x, y: -1.55 });
+      }
+      if (legA.velocity.y < -1.8) {
+        Body.setVelocity(legA, { x: legA.velocity.x, y: -1.8 });
+      }
+      if (legB && legB.velocity.y < -1.8) {
+        Body.setVelocity(legB, { x: legB.velocity.x, y: -1.8 });
+      }
+    }
+
     // Check trampolines
     for (const trp of courseItems.trampolines) {
       if (trp.cooldown > 0) trp.cooldown -= effDt;
@@ -1742,7 +1787,8 @@
       const dy = Math.abs(chassis.position.y - trp.y);
       if (trp.cooldown <= 0 && dx < trp.w * 0.65 && dy < currentLegRadius + 38) {
         trp.cooldown = 0.6;
-        Body.setVelocity(chassis, { x: Math.max(chassis.velocity.x, 5.2), y: -11.5 });
+        launchGraceTimer = 0.9;
+        Body.setVelocity(chassis, { x: Math.max(chassis.velocity.x, 4.4), y: OBSTACLE_CONFIG.bounce.boostY });
         sfxBounce();
         shakeTime = 0.16;
         spawnParticles(trp.x, trp.y - 10, "#34d399", 18);
